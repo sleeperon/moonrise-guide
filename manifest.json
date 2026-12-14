@@ -1,0 +1,22 @@
+{
+  "name": "Гайдер Moonrise",
+  "short_name": "Гайдер",
+  "description": "Клановый гайдер по Myths of Moonrise: калькуляторы, справочник, гайды и события.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./#calc",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c0e20",
+  "theme_color": "#131630",
+  "icons": [
+    { "src": "img/art-app-192.jpg", "sizes": "192x192", "type": "image/jpeg", "purpose": "any" },
+    { "src": "img/art-app-512.jpg", "sizes": "512x512", "type": "image/jpeg", "purpose": "any" },
+    { "src": "img/art-app-mask-512.jpg", "sizes": "512x512", "type": "image/jpeg", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "События", "url": "./#events", "icons": [{ "src": "img/art-app-192.jpg", "sizes": "192x192", "type": "image/jpeg" }] },
+    { "name": "Гайды", "url": "./#guides", "icons": [{ "src": "img/art-app-192.jpg", "sizes": "192x192", "type": "image/jpeg" }] }
+  ]
+}

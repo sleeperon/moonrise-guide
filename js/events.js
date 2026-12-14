@@ -211,12 +211,59 @@ function evPrepHtml(list, now, age) {
       <span class="ev-ps"><span>${evIconize(r.t.k === "plan" ? evCap(r.t.prep) : r.t.prep)}</span><small>к «${esc(r.e.name)}»${r.w.name !== r.e.name ? ` · ${esc(r.w.name)}` : ""} · через ${evLeft(r.w.start - now)}</small></span>${evScoreBtn(r.w)}</li>`).join("")}</ul>`;
 }
 
+/* ---------- «В календарь»: файл .ics с напоминанием за 15 минут ---------- */
+let EV_SOON = [];
+const ICS_ALARM_MIN = 15;
+function icsText(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+function icsTime(ms) { return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
+// строки длиннее 75 байт переносятся (RFC 5545), кириллица — по 2 байта
+function icsFold(line) {
+  const enc = new TextEncoder(), out = [];
+  let cur = "", n = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ""; n = 0; }
+    cur += ch; n += b;
+  }
+  out.push(cur);
+  return out.join("\r\n ");
+}
+function icsBuild(events) {
+  const site = location.origin + location.pathname;
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gaider Moonrise//RU", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+  for (const e of events) {
+    const tip = (evWindows(e, serverAge(Date.now()))[0] || null);
+    const tips = tip ? evTips(tip).map(t => `${EV_TIP_KIND[t.k]}: ${t.prep}`) : [];
+    const desc = [e.desc, ...tips, "Гайдер Moonrise: " + site + "#events"].filter(Boolean).join("\n");
+    const end = e.end && e.end > e.start ? e.end : e.start + 36e5;
+    const uid = [...e.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) + "-" + e.start;
+    L.push("BEGIN:VEVENT", `UID:${uid}@gaider-moonrise`, `DTSTAMP:${icsTime(Date.now())}`,
+      `DTSTART:${icsTime(e.start)}`, `DTEND:${icsTime(end)}`, `SUMMARY:${icsText("Moonrise: " + e.name)}`,
+      `DESCRIPTION:${icsText(desc.replace(/\*\*/g, ""))}`, `URL:${site}#events`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsText(e.name)}`, `TRIGGER:-PT${ICS_ALARM_MIN}M`, "END:VALARM", "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.map(icsFold).join("\r\n") + "\r\n";
+}
+function icsDownload(events, name) {
+  const url = URL.createObjectURL(new Blob([icsBuild(events)], { type: "text/calendar;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name + ".ics";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+const evIcsBtn = (i, title) => `<button type="button" class="ev-g" data-ics="${i}" title="${esc(title || "В календарь телефона: напомнит за " + ICS_ALARM_MIN + " минут")}">${icon("calendar")}</button>`;
+
 function drawEvents() {
   const now = Date.now(), age = serverAge(now);
   const list = eventList(now, age);
   const running = list.filter(e => e.start === null || e.start <= now)
     .sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity));
   const soon = list.filter(e => e.start !== null && e.start > now).sort((a, b) => a.start - b.start);
+  EV_SOON = soon;
 
   const runHtml = running.map(e => {
     const pct = e.start && e.end ? Math.min(100, (now - e.start) / (e.end - e.start) * 100) : null;
@@ -242,11 +289,12 @@ function drawEvents() {
   const soonHtml = Array.from(days.values()).map(({ date, items }) => {
     const ds = date.toDateString();
     const title = ds === today ? "Сегодня" : ds === tomorrow ? "Завтра" : evFmtWeek.format(date);
-    return `<div class="card evd"><h3>${esc(title[0].toUpperCase() + title.slice(1))}<small>${esc(evFmtDate.format(date))}</small></h3>
+    return `<div class="card evd"><h3>${esc(title[0].toUpperCase() + title.slice(1))}<small>${esc(evFmtDate.format(date))}</small>
+      <button type="button" class="ev-g full ev-ics-day" data-ics-day="${items.map(e => soon.indexOf(e)).join(",")}" title="Все события дня в календарь телефона, с напоминанием за ${ICS_ALARM_MIN} минут">${icon("calendar")}В календарь</button></h3>
       <ul>${items.map(e => `<li class="evr"${e.desc ? ` title="${esc(e.desc)}"` : ""}>
         <span class="ev-time">${evFmtTime.format(new Date(e.start))}</span>${evIcon(e, "mid")}
         <span class="evr-t"><b>${esc(e.name)}</b><small>${[e.end ? fmtHuman((e.end - e.start) / 1000) : "",
-          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small>${(w => w ? evTipHtml(e, w, now) : "")(evWindows(e, age)[0])}</span>${evGuideBtn(e)}
+          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small>${(w => w ? evTipHtml(e, w, now) : "")(evWindows(e, age)[0])}</span>${evGuideBtn(e)}${evIcsBtn(soon.indexOf(e))}
       </li>`).join("")}</ul></div>`;
   }).join("");
 
@@ -295,6 +343,14 @@ PAGES.events = {
     $("#eventsBody").addEventListener("click", e => {
       const b = e.target.closest("[data-guide]");
       if (b && typeof gotoGuide === "function") gotoGuide(b.dataset.guide, b.dataset.sec);
+      const ic = e.target.closest("[data-ics], [data-ics-day]");
+      if (ic) {
+        const idx = (ic.dataset.ics ?? ic.dataset.icsDay).split(",").map(Number);
+        const evs = idx.map(i => EV_SOON[i]).filter(Boolean);
+        if (evs.length) icsDownload(evs, evs.length === 1 ? "moonrise-" + evs[0].name.replace(/[^\wа-яё]+/gi, "-").toLowerCase()
+          : "moonrise-" + new Date(evs[0].start).toISOString().slice(0, 10));
+        return;
+      }
       const sc = e.target.closest("[data-score]");
       if (sc && typeof CALC !== "undefined") {
         // калькулятор «Очки событий» с этим событием и этапом

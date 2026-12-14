@@ -49,7 +49,8 @@ const REF_VIEWS = {
           <option value="tp" ${st.sort === "tp" ? "selected" : ""}>По силе походных талантов</option></select>
       </div>
       <p class="count" id="hCount"></p>
-      <div class="cards" id="hList"></div>`;
+      <div class="cards" id="hList"></div>
+      <div class="cmp-bar" id="cmpBar" hidden></div>`;
     const bind = (id, k) => { $(id).oninput = e => { st[k] = e.target.value; draw(); }; };
     bind("#hQ", "q"); bind("#hCls", "cls"); bind("#hFac", "fac"); bind("#hStar", "star");
     bind("#hBoost", "boost"); bind("#hSort", "sort");
@@ -74,7 +75,8 @@ const REF_VIEWS = {
             <div><div class="nm">${esc(h.n)}</div><div class="sub">${esc(h.full)}</div></div></div>
             <span class="stars" title="Звёзды: старт → максимум">${stars(h.star)}<span class="mutedc">${stars(h.maxStar - h.star)}</span></span></header>
           <div class="chips"><span class="tag a" title="Класс героя${h.fury ? ` · ярость: ${esc(h.fury.toLowerCase())}` : ""}">${esc(h.cls)}</span><span class="tag"><span class="dot"></span>${esc(h.fac)}</span>
-            ${h.boost ? `<span class="tag g" title="Кого усиливают походные таланты (по их названиям) и сколько даёт один талант на максимуме">Усиливает ${esc(h.boost)}${h.tp ? ` · до ${h.tp}%` : ""}</span>` : ""}</div>
+            ${h.boost ? `<span class="tag g" title="Кого усиливают походные таланты (по их названиям) и сколько даёт один талант на максимуме">Усиливает ${esc(h.boost)}${h.tp ? ` · до ${h.tp}%` : ""}</span>` : ""}
+            ${typeof cmpToggle === "function" ? `<button type="button" class="cmp-tg" data-cmp="${h.id}" aria-pressed="false">${icon("scales")}Сравнить</button>` : ""}</div>
           <div class="kv" title="Базовые статы на максимуме: ${top[0]}★, ранг ${top[1]}, до ${top[2]} ур.">
             <div><span>${icon("swords", "c-food")}Атака</span><b>${fmt(top[3])}</b></div>
             <div><span>${icon("shield", "c-steel")}Защита</span><b>${fmt(top[4])}</b></div>
@@ -93,6 +95,7 @@ const REF_VIEWS = {
           </details>
         </article>`;
       }).join("") || `<p class="empty">Никого не нашлось. Сбросьте фильтры.</p>`;
+      if (typeof cmpBar === "function") { cmpBar(); cmpMarks(); }
     }
     draw();
   },
