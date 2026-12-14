@@ -200,6 +200,12 @@ async function loadData() {
   DATA.icons = await fetch("data/icons.json").then(r => r.ok ? r.json() : null).catch(() => null);
   // бонусы стройки для калькулятора (bonus_data.py); без файла калькулятор берёт простое поле бонуса
   DATA.bonus = await fetch("data/bonus.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // очки событий (score_data.py); без файла вкладка «Очки событий» покажет заглушку
+  DATA.score = await fetch("data/score.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // прокачка героев, Оберегов и Святой (grow_data.py)
+  DATA.grow = await fetch("data/grow.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // что нового в обновлении (changes_data.py)
+  DATA.changes = await fetch("data/changes.json").then(r => r.ok ? r.json() : null).catch(() => null);
 }
 
 function route() {
@@ -237,6 +243,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["#calcBody", "#refBody", "#guidesBody", "#eventsBody"].forEach(s => html($(s), msg));
     return;
   }
+  // ссылка «поделиться городом» (?city=…): предложить загрузить, пока калькулятор ещё не нарисован
+  if (typeof SHARE !== "undefined") await SHARE.fromUrl();
   $("#dataInfo").textContent = `Данные: ${DATA.meta.version}, сборка ${DATA.meta.built}.`;
   $("#calcFacts").innerHTML = fact("castle", DATA.buildings.length, "зданий")
     + fact("flask", DATA.techs.length, "исследований") + fact("helmet", DATA.armies.length, "видов войск");

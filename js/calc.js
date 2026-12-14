@@ -190,6 +190,14 @@ function levelTable(rows, cols, bon, c, lvText, reqText) {
     </tbody></table></div></details>`;
 }
 
+/* Передать итог в «Очки событий»: прирост Силы и минуты ускорений, которые уйдут на это */
+function toScore(tot, kind) {
+  const b = kind === "build";
+  CALC.go("score", { score: { inp: {
+    [b ? "Рост Силы зданий" : "Рост Силы исследований"]: Math.round(tot.power),
+    [b ? "Ускорение стройки, мин" : "Ускорение исследований, мин"]: Math.ceil(tot.fast / 60) } } });
+}
+
 /* ---------- здания: группы и открытие ---------- */
 const BGROUPS = [["Главные", b => !b.cat], ["Ресурсы", b => b.cat === 1], ["Войска", b => b.cat === 2]];
 function bGroups(list) {
@@ -364,6 +372,11 @@ function buildView(body) {
         <button type="button" class="btn s" data-cq="like" ${castle ? "" : "disabled"}>${icon("castle")}Все здания как Дворец${castle ? ` (${esc(lvName(CASTLE, castle))})` : ""}</button>
         <button type="button" class="btn ghost s" data-cq="auto" ${known ? "" : "disabled"}>${icon("back")}Всё на «авто»</button>
         <span class="mutedc">указано ${known} из ${DATA.buildings.length}${castle ? "" : " · начните с уровня Дворца"}</span></div>
+      <div class="quick cq">
+        <button type="button" class="btn ghost s" data-cq="share" ${known ? "" : "disabled"}>${icon("arrow")}Поделиться городом</button>
+        <button type="button" class="btn ghost s" data-cq="load">${icon("down")}Загрузить по ссылке или коду</button>
+        ${store("shareBackup") ? `<button type="button" class="btn ghost s" data-cq="undo">${icon("back")}Вернуть мой город</button>` : ""}
+        <span class="mutedc">в ссылке — уровни, исследования, план, VIP и бонусы</span></div>
       ${bGroups(DATA.buildings).map(([t, bs]) => `<h3 class="cgh">${esc(t)}</h3>
         <div class="cgrid">${bs.map(b => cityRow(b, mine, need, castle)).join("")}</div>`).join("")}`;
   }
@@ -392,6 +405,7 @@ function buildView(body) {
     const a = e.target.closest("[data-auto]"), q = e.target.closest("[data-cq]");
     if (a) { PLAN.setCopies(a.dataset.auto, null); cityChanged(); }
     if (!q) return;
+    if (["share", "load", "undo"].includes(q.dataset.cq)) { SHARE.action(q.dataset.cq); return; }
     const known = Object.keys(PLAN.city()).length;
     if (q.dataset.cq === "auto") {
       if (!confirm("Сбросить все здания на «авто»?")) return;
@@ -450,13 +464,14 @@ function buildView(body) {
       ${totalStats(tot, c, undefined, "", span ? queueStat(span, st.q) : "")}
       ${sideSteps.length ? `<details class="more"><summary>Попутные здания (${sideSteps.length})</summary>
         <div class="plist">${sideSteps.map(s => stepRow("build", s, PLAN.sum([s], BCOLS, lvOf, BONUS, c))).join("")}</div></details>` : ""}
-      ${actions(tot.cost, tot.fast)}`}
+      ${actions(tot.cost, tot.fast, "build", `<button class="btn s" data-act="score">${icon("crown")}Очки событий</button>`)}`}
       <div class="gall"><button type="button" class="btn ghost s" data-pclear>${icon("back")}Очистить план</button></div>`;
     planSec.onclick = e => {
       const a = e.target.closest("[data-act]"), g = e.target.closest("[data-go]");
       const ed = e.target.closest("[data-pedit]"), del = e.target.closest("[data-pdel]");
       if (a && a.dataset.act === "res") CALC.go("res", { cost: tot.cost });
       if (a && a.dataset.act === "speed") CALC.go("speed", { sec: Math.ceil(tot.fast), kind: "build" });
+      if (a && a.dataset.act === "score") toScore(tot, "build");
       if (del) { store("bplan", planList().filter(x => x.id !== del.dataset.pdel)); drawPlan(); draw(); }
       if (e.target.closest("[data-pclear]")) { store("bplan", []); drawPlan(); draw(); }
       if (ed || g) {
@@ -503,7 +518,8 @@ function buildView(body) {
       ${!st.side && sideSteps.length ? `<p class="callout warn">${icon("warn")}<span>По пути нужно улучшить ещё ${sideSteps.length} ${plural(sideSteps.length, "здание", "здания", "зданий")}. Включите «Попутные здания», чтобы добавить их в итог.</span></p>` : ""}
       <div><h3>Требования к цели</h3>${reqChips(reqsOf(rows, BCOLS.req), plan.cur, "build")}</div>`}
       ${actions(main.n ? tot.cost : {}, main.n ? tot.fast : 0, "build",
-        `<button class="btn s${inPlan ? "" : " primary"}" data-act="plan">${icon("star")}${inPlan ? "Обновить в плане" : "Добавить в план"}</button>`)}
+        `<button class="btn s${inPlan ? "" : " primary"}" data-act="plan">${icon("star")}${inPlan ? "Обновить в плане" : "Добавить в план"}</button>` +
+        (main.n ? `<button class="btn s" data-act="score">${icon("crown")}Очки событий</button>` : ""))}
       ${main.n ? levelTable(rows, BCOLS, BONUS, c, k => k + (lv(k) !== String(k) ? `<br><small class="mutedc">${esc(lv(k))}</small>` : ""),
         l => l[BCOLS.req].map(([id, v]) => esc((DATA.meta.names[id] || id) + " " + lvName(id, v))).join(", ")) : ""}`;
     out.onclick = e => {
@@ -512,6 +528,7 @@ function buildView(body) {
       if (a && a.dataset.act === "speed") CALC.go("speed", { sec: Math.ceil(tot.fast), kind: "build" });
       if (a && a.dataset.act === "city") city.scrollIntoView({ behavior: "smooth", block: "start" });
       if (a && a.dataset.act === "plan") addToPlan();
+      if (a && a.dataset.act === "score") toScore(tot, "build");
       if (a && a.dataset.act === "like" && likeCastle()) cityChanged();
       if (g && g.dataset.go !== st.id) { pick(g.dataset.go, +g.dataset.from, +g.dataset.to); $("#page-calc").scrollIntoView({ behavior: "smooth", block: "start" }); }
     };
@@ -671,6 +688,7 @@ function techView(body) {
       const a = e.target.closest("[data-act]"), g = e.target.closest("[data-go]"), bg = e.target.closest("[data-bgo]");
       if (a && a.dataset.act === "res") CALC.go("res", { cost: PLAN.merge(tot, bn && bn.sum).cost });
       if (a && a.dataset.act === "speed") CALC.go("speed", { sec: Math.ceil(tot.fast), kind: "research" });
+      if (a && a.dataset.act === "score") toScore(tot, "tech");
       if (bg) CALC.go("build", { build: { id: bg.dataset.bgo, from: +bg.dataset.from, to: +bg.dataset.to } });
       if (g) {
         pickTech(g.dataset.go, +g.dataset.from, +g.dataset.to);
@@ -703,7 +721,7 @@ function techView(body) {
       ${!st.side && sideSteps.length ? `<p class="callout warn">${icon("warn")}<span>Сначала нужно изучить ещё ${sideSteps.length} ${plural(sideSteps.length, "исследование", "исследования", "исследований")}. Включите «Нужные исследования по пути», чтобы добавить их в итог.</span></p>` : ""}
       <div><h3>Требования к цели</h3>${reqChips(reqsOf(rows, TCOLS.breq), PLAN.cityLevels(), "build")}
         ${Object.keys(treq).length ? `<div class="rq2">${reqChips(treq, plan.cur, "tech")}</div>` : ""}</div>
-      ${actions(tot.cost, tot.fast)}
+      ${actions(tot.cost, tot.fast, "research", `<button class="btn s" data-act="score">${icon("crown")}Очки событий</button>`)}
       ${bn ? `<p class="hint ih">${icon("info")}<span>«Хватит ли ресурсов?» учитывает и стройку по пути.</span></p>` : ""}
       ${levelTable(rows, TCOLS, TBONUS, c, n => String(n),
         l => [...l[TCOLS.breq].map(([id, v]) => esc((DATA.meta.names[id] || id) + " " + lvName(id, v))),
@@ -730,7 +748,7 @@ function techView(body) {
       ${buildCallout(bn)}
       ${side.length ? `<div class="plist"><h3>${icon("flask")}Из других веток</h3>${side.map(x => stepRow("tech", x.s, x.sum)).join("")}</div>` : ""}
       ${!st.side && outside.length ? `<p class="callout warn">${icon("warn")}<span>Ещё ${outside.length} ${plural(outside.length, "исследование", "исследования", "исследований")} из других веток нужны по пути — включите «Нужные исследования по пути».</span></p>` : ""}
-      ${actions(tot.cost, tot.fast)}`}`;
+      ${actions(tot.cost, tot.fast, "research", `<button class="btn s" data-act="score">${icon("crown")}Очки событий</button>`)}`}`;
     wireOut(tot, bn);
     drawList(cur, plan, c);
   }
@@ -933,14 +951,67 @@ const CALC_VIEWS = {
         <button class="btn ghost s" id="resClearNeed" style="align-self:start">Очистить «нужно»</button>
       </div>
       <div class="card stack" id="resOut"></div>
-    </div>`;
+    </div>
+    <section class="card stack" id="resProd">
+      <div class="bhead"><h2>${icon("sprout")}Добыча зданий и когда накоплю</h2>
+        <span class="hint">Уровни Ферм, Лесопилок и других зданий — из «Моего города».</span></div>
+      <div class="row">
+        <label class="f">Уровень VIP<select data-vip>${vipOptions(vipLv(), v => v.prod ? ` · +${v.prod}%` : "")}</select></label>
+        <label class="f">Ещё бонус к добыче, %<input type="text" inputmode="decimal" data-px value="${esc(st.prodX || "")}" placeholder="0"></label>
+      </div>
+      <p class="hint ih">${icon("info")}<span>«Ещё бонус» — технологии «Экономики», герои, Владения. Итог видно в игре: здание → «Подробнее».</span></p>
+      <div id="resProdOut"></div>
+    </section>`;
     body.oninput = e => {
       const t = e.target;
       if (t.dataset.g) { st[t.dataset.g][t.dataset.k] = t.value; draw(); }
+      if (t.matches("[data-vip]")) { store("vip", t.value === "" ? null : +t.value); draw(); }
+      if (t.matches("[data-px]")) { st.prodX = t.value; draw(); }
+    };
+    body.onclick = e => {
+      if (!e.target.closest("[data-act=city]")) return;
+      CALC.go("build");
+      setTimeout(() => { const c = $("#cityPanel"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
     };
     $("#resClearNeed").onclick = () => { st.need = {}; COST_KEYS.forEach(k => { $("#need_" + k).value = ""; }); draw(); };
+    // добыча в час по ресурсам: все копии зданий из «Моего города», бонус VIP (кроме Эссенции) и «ещё бонус»
+    function production() {
+      const vip = vipInfo(vipLv()).prod, extra = parseFloat(String(st.prodX || "").replace(",", ".")) || 0, out = {};
+      for (const b of DATA.buildings) {
+        if (!b.pr) continue;
+        const arr = PLAN.copiesOf(String(b.id)).arr.filter(lv => lv > 0);
+        const o = out[b.prk] = out[b.prk] || { base: 0, cap: 0, list: [], bonus: (b.prk === "ess" ? 0 : vip) + extra };
+        for (const lv of arr) { const r = b.pr[Math.min(lv, b.pr.length) - 1] || [0, 0]; o.base += r[0]; o.cap += r[1]; }
+        o.list.push(`${esc(b.n)}${arr.length > 1 ? ` ×${arr.length}` : ""}${arr.length ? `: ${arr.join(", ")}` : " — нет"}`);
+      }
+      for (const o of Object.values(out)) o.rate = o.base * (1 + o.bonus / 100);
+      return out;
+    }
+    function drawProd() {
+      const P = production(), fmtWhen = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      let anyNeed = false;
+      const rows = COST_KEYS.filter(k => P[k]).map(k => {
+        const p = P[k], have = parseAmount(st.have[k]) || 0, need = parseAmount(st.need[k]) || 0, miss = need - have;
+        let when = "—";
+        if (need) {
+          anyNeed = true;
+          if (miss <= 0) when = `<span class="okc">уже хватает</span>`;
+          else if (p.rate > 0) { const sec = miss / p.rate * 3600; when = `<b>${fmtHuman(sec)}</b><small>${esc(fmtWhen.format(Date.now() + sec * 1000))}</small>`; }
+          else when = `<span class="badc">нет добычи</span>`;
+        }
+        return `<tr><td class="t"><span class="u">${resIcon(k, "sm")}${esc(resName(k))}</span><small class="pb">${p.list.join("; ")}</small></td>
+          <td>${p.rate ? fmtShort(p.rate) : "—"}${p.bonus && p.base ? `<small>+${+p.bonus.toFixed(2)}%</small>` : ""}</td><td class="hm">${p.rate ? fmtShort(p.rate * 24) : "—"}</td>
+          <td class="hm">${p.cap ? fmtShort(p.cap) + `<small>≈ ${fmtHuman(p.cap / (p.base || 1) * 3600)}</small>` : "—"}</td><td class="when">${when}</td></tr>`;
+      }).join("");
+      $("#resProdOut").innerHTML = `<div class="tbl-wrap"><table class="prodt"><thead><tr><th class="l">Ресурс и здания</th><th>В час</th><th class="hm">В сутки</th><th class="hm">Вмещают до сбора</th><th>Когда накоплю</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        <p class="hint ih">${icon("info")}<span>${anyNeed ? "«Когда накоплю» — только добычей зданий, без сбора на карте, наград и сундуков." : "Заполните «Есть» и «Нужно» выше — появится, через сколько накопится недостающее."}
+          Здание перестаёт копить, когда заполнено, — забирайте вовремя.</span></p>
+        <button type="button" class="btn ghost s" data-act="city" style="align-self:start">${icon("castle")}Уровни зданий — в «Моём городе»</button>`;
+    }
     function draw() {
       store("res", st);
+      drawProd();
       let bad = false, any = false, err = false;
       const rows = COST_KEYS.map(k => {
         const have = parseAmount(st.have[k]), need = parseAmount(st.need[k]);

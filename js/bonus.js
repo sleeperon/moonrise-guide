@@ -5,6 +5,18 @@
 
 function makeBonus(kind, o) { return Object.assign(Object.create(BONUS_PROTO), { kind }, o); }
 
+/* Уровень VIP — общий для калькуляторов (gaider.vip): null — не указан. meta.vip[lv-1] = [очки, сек. бесплатно, +% ресурсов] */
+function vipLv() { const v = store("vip"); return Number.isInteger(v) ? v : null; }
+function vipInfo(lv) {
+  const r = lv ? (DATA.meta.vip || [])[lv - 1] : null;
+  return { pts: r ? r[0] : 0, free: r ? r[1] / 60 : 0, prod: r ? r[2] : 0 };
+}
+function vipOptions(sel, fmt) {
+  return `<option value="" ${sel === null ? "selected" : ""}>не указан</option>` +
+    [0, ...(DATA.meta.vip || []).map((_, i) => i + 1)].map(lv =>
+      `<option value="${lv}" ${sel === lv ? "selected" : ""}>VIP ${lv}${fmt ? fmt(vipInfo(lv)) : ""}</option>`).join("");
+}
+
 const BONUS_PROTO = {
   data() { return DATA.bonus && (DATA.bonus[this.kind] || (this.kind === "build" && DATA.bonus.speed ? DATA.bonus : null)); },
   // настройки по умолчанию; старый единый «бонус скорости» из калькулятора переносится в режим «итог»
@@ -56,6 +68,12 @@ const BONUS_PROTO = {
     add("all", parseFloat(s.costOther) || 0, "%");
     for (const k of RES_KEYS) out.pct[k] = Math.min(100, out.pct[k]);
     out.speed = Math.round(out.speed * 100) / 100;
+    // VIP указан: бесплатно = база без VIP + VIP + прочее (таланты, связки, «Ария Роз»); иначе — общее число из поля
+    if (this.vip && vipLv() !== null) {
+      out.vip = vipLv(); out.vipFree = vipInfo(out.vip).free;
+      out.freeX = Math.max(0, parseFloat(s.freeX) || 0);
+      out.free = this.freeDefault + out.vipFree + out.freeX;
+    }
     Object.assign(out, this.helpOf(s));
     return out;
   },
@@ -185,9 +203,13 @@ const BONUS_PROTO = {
       </div>
       <div class="bsec">
         <div class="bsec-h"><h3>${icon("hourglass")}Бесплатное ускорение</h3></div>
-        <div class="row"><label class="f bnum">Минут на каждый уровень
-          <input type="number" inputmode="decimal" min="0" step="1" data-bf="free" value="${esc(s.free)}"></label></div>
-        <p class="hint ih" title="${esc(this.freeTitle)}">${icon("info")}<span>${esc(this.freeHint)}</span></p>
+        <div class="row">${this.vip ? `<label class="f bnum">Уровень VIP
+            <select data-vip>${vipOptions(vipLv(), v => v.free ? ` · +${+v.free.toFixed(1)} мин` : "")}</select></label>` : ""}
+          <label class="f bnum" data-id="freeTot">Минут на каждый уровень
+          <input type="number" inputmode="decimal" min="0" step="1" data-bf="free" value="${esc(s.free)}"></label>
+          ${this.vip ? `<label class="f bnum" data-id="freeX">Ещё минут сверх VIP
+          <input type="number" inputmode="decimal" min="0" step="1" data-bf="freeX" value="${esc(s.freeX ?? "")}" placeholder="0"></label>` : ""}</div>
+        <p class="hint ih" title="${esc(this.freeTitle)}">${icon("info")}<span data-id="freeInfo">${esc(this.freeHint)}</span></p>
       </div>
       <div class="bsec">
         <div class="bsec-h"><h3>${icon("banner")}Помощь альянса</h3></div>
@@ -205,6 +227,14 @@ const BONUS_PROTO = {
       this.save(s);
       const c = this.calc(s);
       q('[data-id="speedTot"]').textContent = `+${c.speed}%`;
+      if (this.vip) {
+        const on = c.vip !== undefined;
+        q('[data-id="freeTot"]').hidden = on;
+        q('[data-id="freeX"]').hidden = !on;
+        q('[data-id="freeInfo"]').innerHTML = on
+          ? `Итого <b>${+c.free.toFixed(1)} мин</b>: ${this.freeDefault} без VIP + ${+c.vipFree.toFixed(1)} за VIP ${c.vip}${c.freeX ? ` + ${c.freeX} сверх` : ""}. Сверх VIP — таланты, связки, «Ария Роз».`
+          : esc(this.freeHint);
+      }
       q('[data-bf="helpNum"]').placeholder = c.helpBase[0];
       q('[data-bf="helpSec"]').placeholder = c.helpBase[1];
       q('[data-id="helpInfo"]').innerHTML = c.embLv
@@ -219,6 +249,7 @@ const BONUS_PROTO = {
     };
     root.oninput = e => {
       const t = e.target;
+      if (t.matches("[data-vip]")) { store("vip", t.value === "" ? null : +t.value); refresh(); return; }
       if (t.dataset.b) {
         const sets = t.dataset.b === "speed" ? s.src : s.cost;
         const v = t.type === "checkbox" ? (t.checked ? 1 : 0) : +t.value;
@@ -263,17 +294,17 @@ const BONUS_PROTO = {
     return `<div class="bsum">
       <span class="bs">${icon("clock")}<b>+${c.speed}%</b> скорость</span>
       <span class="bs">${icon(this.icon)}${cost.length ? `<b>${cost.map(k => resIcon(k, "ch")).join("")}</b> дешевле` : "цена без скидок"}</span>
-      <span class="bs">${icon("hourglass")}<b>${+c.free} мин</b> бесплатно</span>
+      <span class="bs">${icon("hourglass")}<b>${+c.free.toFixed(1)} мин</b> бесплатно${c.vip !== undefined ? ` · VIP ${c.vip}` : ""}</span>
       ${c.help ? `<span class="bs">${icon("banner")}<b>−${fmtHuman(c.help)}</b> помощь</span>` : ""}
       <button type="button" class="btn ghost s" data-act="bonus">${icon("spark")}Настроить</button></div>`;
   },
 };
 
 const BONUS = makeBonus("build", {
-  key: "buildBonus", oldKey: "build", icon: "hammer", freeDefault: 5,
+  key: "buildBonus", oldKey: "build", icon: "hammer", freeDefault: 5, vip: true,
   title: "Мои бонусы к стройке", forAll: "Для всех зданий, запоминаются в браузере.",
   speedTitle: "Скорость стройки", speedName: "Скорость Строительства", otherHint: "Святая, VIP, крепости сезона.",
-  freeHint: "Без VIP — 5 мин.",
+  freeHint: "Без VIP — 5 мин. Выберите уровень VIP — минуты посчитаются сами.",
   freeTitle: "Кнопка «Бесплатно» появляется, когда до конца стройки осталось столько минут. Больше дают VIP, «Ария Роз» (+80), таланты Сары и Линды, связка «Колючие Розы».",
 });
 const TBONUS = makeBonus("tech", {

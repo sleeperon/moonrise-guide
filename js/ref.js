@@ -4,7 +4,8 @@
 const REF_TABS = [["heroes", "Герои", "crown", "Классы, фракции, статы, навыки, таланты", undefined, "Тотемия"],
   ["items", "Предметы", "gem", "Поиск по названию и категории", undefined, "Сундук с Материалами"],
   ["buildings", "Здания", "castle", "Суммы до максимального уровня", undefined, "Сумеречный Дворец"],
-  ["armies", "Войска", "banner", "Статы и стоимость юнитов", undefined, "Пехота"]];
+  ["armies", "Войска", "banner", "Статы и стоимость юнитов", undefined, "Пехота"],
+  ["news", "Что нового", "spark", "Чем обновление отличается от прошлого"]];
 // значки родов войск — игровые иконки из гайдов
 const TROOP_IMG = { "Пехота": "Пехота", "Наездники": "Наездники", "Стрелки": "Стрелки", "Транспорт": "Транспорт", "Особые": "УФ-прожектор" };
 // ряд кнопок-фильтров: [[значение, подпись, иконка-HTML, число]]
@@ -185,6 +186,31 @@ const REF_VIEWS = {
     }
     draw();
   },
+};
+
+/* Что нового в обновлении: data/changes.json (changes_data.py) — сравнение таблиц двух версий игры */
+REF_VIEWS.news = function (body) {
+  const C = DATA.changes;
+  if (!C || !C.from) { body.innerHTML = `<div class="card"><p class="hint">Сравнение версий пока не собрано — нужна прошлая версия таблиц игры.</p></div>`; return; }
+  const to = (DATA.meta.version.match(/\d+\.\d+\.\d+/) || [""])[0];
+  const pic = k => {
+    if (!k) return "";
+    const i = k.indexOf(":"), t = k.slice(0, i), v = k.slice(i + 1);
+    return t === "hero" ? gimg("hero", v, "nw-img face") : t === "item" ? gimg("item", v, "nw-img") : t === "ev" ? gimg("ev", v, "nw-img") : "";
+  };
+  const secHtml = sec => `<section class="card nws"><h2>${icon(sec.ic)}${esc(sec.t)}<small>${sec.rows.length}</small></h2>
+      <div class="nwgrid${sec.rows.length > 8 ? " dense" : ""}">${sec.rows.map(r => `<div class="nw">${pic(r.k) || `<span class="nw-ic">${icon(sec.ic)}</span>`}
+        <div class="nwt"><b>${esc(r.n)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}${r.d ? `<span>${esc(r.d)}</span>` : ""}</div></div>`).join("")}</div></section>`;
+  // короткие разделы (1–2 пункта) — рядом в одну строку
+  const groups = [];
+  for (const sec of C.secs) {
+    const small = sec.rows.length <= 2, last = groups[groups.length - 1];
+    if (last && last.small === small) last.list.push(sec); else groups.push({ small, list: [sec] });
+  }
+  body.innerHTML = `<section class="card stack"><div class="bhead"><h2>${icon("spark")}Обновление ${esc(C.from)} → ${esc(to)}</h2>
+      <span class="hint">Собрано сравнением таблиц игры двух версий: только то, что видно игроку.</span></div>
+    ${C.same && C.same.length ? `<p class="callout ok">${icon("check")}<span>Без изменений: ${esc(C.same.join(", "))} — калькуляторы считают как раньше.</span></p>` : ""}</section>
+    ${groups.map(g => g.small ? `<div class="nwsmall">${g.list.map(secHtml).join("")}</div>` : g.list.map(secHtml).join("")).join("")}`;
 };
 
 PAGES.ref = {
