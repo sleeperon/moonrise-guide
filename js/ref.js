@@ -53,6 +53,10 @@ const REF_VIEWS = {
     const bind = (id, k) => { $(id).oninput = e => { st[k] = e.target.value; draw(); }; };
     bind("#hQ", "q"); bind("#hCls", "cls"); bind("#hFac", "fac"); bind("#hStar", "star");
     bind("#hBoost", "boost"); bind("#hSort", "sort");
+    $("#hList").onclick = e => {
+      const t = e.target.closest("[data-tal-hero]");
+      if (t && typeof talOpenCalc === "function") talOpenCalc(t.dataset.talHero, t.dataset.talLine);
+    };
     function draw() {
       store("refHeroes", st);
       const words = norm(st.q).split(/\s+/).filter(Boolean);
@@ -82,6 +86,7 @@ const REF_VIEWS = {
             <tbody>${h.tal.map(t => `<tr><td class="t l">${esc(t[0])}${t[1] ? ` <span class="mutedc">· без марша</span>` : ""}</td>${t[2].map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
             <p class="hint">Значение одного таланта; «+5», «+8» — пробуждение героя. «Без марша» — действует, даже если герой не в марше.</p>
           </details>` : ""}
+          ${typeof talCardHtml === "function" ? talCardHtml(h) : ""}
           <details class="more"><summary>Рост по рангам</summary>
             <div class="tbl-wrap"><table><thead><tr><th>★</th><th>Ранг</th><th>Макс. ур.</th><th>Атака</th><th>Защита</th><th>Здоровье</th></tr></thead>
             <tbody>${h.g.map(g => `<tr><td>${g[0]}</td><td>${g[1]}</td><td>${g[2]}</td><td>${fmt(g[3])}</td><td>${fmt(g[4])}</td><td>${fmt(g[5])}</td></tr>`).join("")}</tbody></table></div>

@@ -1305,3 +1305,62 @@ table.prodt td.when b { color: var(--gold); }
 .nwsmall { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
 .nwsmall .nws { margin-top: 0; }
 .nwsmall .nwgrid { grid-template-columns: 1fr; }
+
+/* События: подсказки «что копить» */
+.ev-tip { display: flex; align-items: flex-start; gap: 7px; padding: 7px 9px; border-radius: 10px; font-size: 12.5px; line-height: 1.35;
+  background: rgba(255, 196, 87, .08); border: 1px solid rgba(255, 196, 87, .22); color: var(--text); }
+.ev-tip > .ic { flex: none; width: 15px; height: 15px; margin-top: 1px; color: var(--gold); }
+.ev-tip > span { flex: 1; min-width: 0; }
+.ev-tip .ev-g { padding: 3px; }
+.ev-tip .gw, .ev-prep .gw { white-space: nowrap; }
+.ev-tip img.gic, .ev-prep img.gic { display: inline-block; height: 1.55em; width: auto; max-width: 1.9em; object-fit: contain;
+  vertical-align: -0.45em; margin: -0.15em .2em -0.15em 0; }
+.evr-t .ev-tip { margin-top: 5px; }
+.ev-prep { margin-top: 14px; }
+.ev-prep h2 small { font: 600 14px var(--f-num); color: var(--gold); }
+.ev-prep .hint { margin: -4px 0 10px; }
+.ev-prep-l { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 8px; }
+.ev-prep-l li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--card-hi); border: 1px solid var(--border); min-width: 0; }
+.ev-pk { flex: none; font: 600 11.5px var(--f-body); text-transform: uppercase; letter-spacing: .03em; padding: 3px 7px; border-radius: 7px; }
+.ev-prep-l li.get .ev-pk { background: rgba(255, 120, 120, .14); color: #ffb0b0; }
+.ev-prep-l li.spend .ev-pk { background: rgba(110, 220, 160, .14); color: var(--ok); }
+.ev-prep-l li.plan .ev-pk { background: rgba(139, 123, 255, .16); color: var(--accent-hi); }
+.ev-ps { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.ev-ps small { font-size: 12px; color: var(--muted); }
+@media (max-width: 560px) {
+  .ev-prep-l li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; }
+  .ev-prep-l .ev-pk { justify-self: start; }
+  .ev-prep-l .ev-ps { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Калькулятор Способностей: ступени ветки */
+.tal-head, .tal-n { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 8px; align-items: center; }
+.tal-head { padding: 0 10px 6px; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.tal-head span:not(:first-child) { text-align: center; }
+.tal-row-h { margin: 10px 0 6px; font: 600 12px var(--f-body); color: var(--gold); }
+.tal-n { padding: 8px 10px; margin-bottom: 6px; border-radius: 12px; background: var(--card-hi); border: 1px solid var(--border); }
+.tal-n.up { border-color: rgba(243, 201, 105, .45); background: rgba(243, 201, 105, .06); }
+.tal-n.lock { opacity: .75; }
+.tal-n select { width: 100%; padding: 6px 4px; font: 600 13px var(--f-num); }
+.tal-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tal-t b { font-size: 14px; font-weight: 600; }
+.tal-t small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.tal-t .tal-why { display: flex; align-items: center; gap: 5px; color: var(--gold); }
+.tal-t .tal-why.warn { color: #ffb0b0; }
+.tal-t .tal-why .ic { width: 13px; height: 13px; flex: none; }
+.tal-bonus { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tal-bonus li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.tal-bonus li:first-child { border-top: 0; }
+.tal-bonus b { font: 700 13px var(--f-num); color: var(--ok); white-space: nowrap; }
+@media (max-width: 560px) {
+  .tal-head, .tal-n { grid-template-columns: minmax(0, 1fr) 62px 62px; gap: 6px; }
+  .tal-n { padding: 7px 8px; }
+}
+/* Справочник героев: блок «Способности» */
+.tal-card { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.tal-card li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); }
+.tal-cl { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; }
+.tal-cl small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.tal-cl small b { color: var(--ok); font: 700 12px var(--f-num); }
+.tal-card .btn { flex: none; }
+

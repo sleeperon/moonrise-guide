@@ -92,6 +92,125 @@ function evGuideBtn(e, full) {
 }
 const evIcon = (e, cls) => gimg("ev", e.name, cls) || `<span class="ev-noic ${cls}">${icon("calendar")}</span>`;
 
+/* ---------- подсказки «что копить» по правилам очков (data/score.json) ----------
+   k: get — очки за получение (до старта не открывать), spend — за трату (копить), plan — заранее рассчитать время;
+   prep — что придержать (после «Не открывайте» / «Копите»), now — что делать, пока этап идёт. */
+const EV_RULE_TIP = {};
+[[[1, 19, 67], "plan", "сбор засчитывается, когда отряд вернётся: рассчитайте время", "собирайте ресурсы"],
+ [[32, 68], "plan", "сбор засчитывается, когда отряд вернётся: рассчитайте время", "собирайте Кровавую Яшму"],
+ [[3], "spend", "ресурсы на обучение войск", "обучайте войска"],
+ [[8, 50, 73], "spend", "Очки Действия", "тратьте Очки Действия"],
+ [[9, 74], "spend", "Энергию (её можно накопить больше 120)", "тратьте Энергию на охоту"],
+ [[11], "spend", "Энергию (её можно накопить больше 120)", "бейте Квилл"],
+ [[10], "spend", "", "выполняйте ежедневные задания"],
+ [[12], "spend", "ресурсы на исследования", "запускайте исследования"],
+ [[13], "spend", "ресурсы на стройку", "стройте"],
+ [[16], "spend", "Ускорения исследований", "тратьте Ускорения исследований"],
+ [[17], "spend", "Ускорения строительства", "тратьте Ускорения строительства"],
+ // «Канун Похода»: ускорения дороже обычного — цена {p} берётся из правила
+ [[70], "spend", "Ускорения исследований — тут {p} очков за минуту", "тратьте Ускорения исследований — {p} очков за минуту"],
+ [[71], "spend", "Ускорения строительства — тут {p} очков за минуту", "тратьте Ускорения строительства — {p} очков за минуту"],
+ [[72], "spend", "Ускорения обучения — тут {p} очков за минуту", "тратьте Ускорения обучения — {p} очков за минуту"],
+ [[86], "spend", "Сумеречные Монеты", "тратьте Сумеречные Монеты"],
+ [[101], "get", "сундуки с Наследием", "открывайте сундуки с Наследием"],
+ [[18], "spend", "Ускорения обучения", "тратьте Ускорения обучения"],
+ [[22, 98], "spend", "Алмазы на крупные покупки", "делайте крупные покупки за Алмазы"],
+ [[30, 54], "spend", "материалы для снаряжения", "улучшайте снаряжение"],
+ [[45], "spend", "Эссенцию Духов Зверей", "тратьте Эссенцию Духов Зверей"],
+ [[47, 48, 49], "spend", "материалы для звёзд Духов Зверей", "повышайте звёзды Духов Зверей"],
+ [[59, 76], "spend", "Железные Слитки и Катализаторы", "куйте обереги"],
+ [[7, 75], "get", "сундуки с фрагментами героев", "открывайте сундуки с фрагментами героев"],
+ [[24, 52, 81, 94], "get", "сундуки с Осколками Кристаллов", "открывайте сундуки с Осколками Кристаллов"],
+ [[26, 53, 82, 96], "get", "сундуки с Осколками Рун", "открывайте сундуки с Осколками Рун"],
+ [[27, 79, 93], "get", "сундуки с Осколками Снаряжения", "открывайте сундуки с Осколками Снаряжения"],
+ [[33, 51, 80, 95], "get", "сундуки с Осколками Самоцветов", "открывайте сундуки с Осколками Самоцветов"],
+ [[31, 97], "get", "письма со Знаками Престижа", "забирайте Знаки Престижа из писем"],
+ [[44], "get", "сундуки с Магической Рудой", "открывайте сундуки с Магической Рудой"],
+ [[60, 77], "get", "сундуки с материалами оберегов и не разбирайте обереги", "открывайте сундуки с материалами оберегов и разбирайте лишние обереги"],
+ [[61], "get", "сундуки с Розой №5", "открывайте сундуки с Розой №5"],
+ [[64, 83], "get", "сундуки с Яшмой", "открывайте сундуки с Яшмой"],
+ [[65, 84], "get", "сундуки с фрагментами реликвий", "открывайте сундуки с фрагментами реликвий"],
+ [[66], "get", "Сундуки Очков Способностей", "открывайте Сундуки Очков Способностей"],
+].forEach(([ids, k, prep, now]) => ids.forEach(id => { EV_RULE_TIP[id] = { k, prep, now, id }; }));
+const EV_TIP_KIND = { get: "Не открывайте", spend: "Копите", plan: "Заранее" };
+const EV_PREP_HOURS = 72;   // насколько вперёд собирать «что придержать»
+
+function evScoreOf(name, age) {
+  const S = DATA.score;
+  if (!S) return null;
+  const c = S.events.filter(e => e.n === name);
+  return c.find(e => typeof scAgeOk !== "function" || scAgeOk(e.age, age)) || c[0] || null;
+}
+// окна этапов события: [{se, i, name, start, end}] — этапы идут подряд, длительность из таблиц
+function evWindows(e, age) {
+  const se = evScoreOf(e.name, age);
+  if (!se || e.start === null) return [];
+  const total = se.stages.reduce((s, x) => s + (x.dur || 0), 0);
+  const span = e.end !== null ? e.end - e.start : total * 36e5;
+  let t = e.start;
+  return se.stages.map((st, i) => {
+    const len = total ? st.dur / total * span : span / se.stages.length;
+    const w = { se, i, name: st.n.replace(/\s*\(\d+\/\d+\)\s*$/, ""), start: t, end: t + len };
+    t += len;
+    return w;
+  });
+}
+// подсказки этапа: [{k, prep, now}] без повторов
+function evTips(w) {
+  const out = [];
+  for (const id of w.se.stages[w.i].src) {
+    let t = EV_RULE_TIP[id];
+    if (!t) continue;
+    if (/\{p\}/.test(t.now + t.prep)) {   // цена из правила (очков за единицу)
+      const r = DATA.score.rules[id], p = r && r.rows[0] ? fmt(r.rows[0][1]) : "";
+      t = { ...t, prep: t.prep.replace("{p}", p), now: t.now.replace("{p}", p) };
+    }
+    if (!out.some(x => x.now === t.now)) out.push(t);
+  }
+  return out;
+}
+const evIconize = s => typeof iconize === "function" ? iconize(esc(s)) : esc(s);
+const evCap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const evStageName = (e, w) => w.name && w.name !== e.name ? `«${esc(w.name)}»: ` : "";
+function evScoreBtn(w) {
+  return `<button type="button" class="ev-g" data-score="${esc(w.se.id)}" data-stage="${w.i}" title="Посчитать очки в калькуляторе">${icon("star")}</button>`;
+}
+// подсказка в карточке: идёт — что делать сейчас; скоро — что придержать до старта
+function evTipHtml(e, w, now) {
+  const t = evTips(w);
+  let txt;
+  if (w.start <= now) txt = t.map(x => x.now).join("; ");
+  else {
+    const by = k => [...new Set(t.filter(x => x.k === k && x.prep).map(x => x.prep))];
+    txt = [by("get").length && `не открывайте до старта ${by("get").join(", ")}`,
+      by("spend").length && `копите ${by("spend").join(", ")}`, ...by("plan")].filter(Boolean).join("; ");
+  }
+  if (!txt) return "";
+  const st = evStageName(e, w);
+  return `<div class="ev-tip">${icon("bulb")}<span>${st}${evIconize(st ? txt : evCap(txt))}</span>${evScoreBtn(w)}</div>`;
+}
+// «Что придержать»: этапы, которые начнутся в ближайшие EV_PREP_HOURS часов
+function evPrepHtml(list, now, age) {
+  const rows = new Map();
+  for (const e of list) {
+    for (const w of evWindows(e, age)) {
+      if (w.start <= now || w.start > now + EV_PREP_HOURS * 36e5) continue;
+      for (const t of evTips(w)) {
+        if (!t.prep) continue;
+        const r = rows.get(t.prep);
+        if (!r || w.start < r.w.start) rows.set(t.prep, { t, e, w });
+      }
+    }
+  }
+  if (!rows.size) return "";
+  const order = { get: 0, spend: 1, plan: 2 };
+  const items = [...rows.values()].sort((a, b) => order[a.t.k] - order[b.t.k] || a.w.start - b.w.start);
+  return `<h2>${icon("bulb")} Что придержать <small>${items.length}</small></h2>
+    <p class="hint">События ближайших ${EV_PREP_HOURS / 24} дней. Очки за получение дают только в день события, поэтому до старта не открывайте сундуки и письма.</p>
+    <ul class="ev-prep-l">${items.map(r => `<li class="${r.t.k}"><span class="ev-pk">${EV_TIP_KIND[r.t.k]}</span>
+      <span class="ev-ps"><span>${evIconize(r.t.k === "plan" ? evCap(r.t.prep) : r.t.prep)}</span><small>к «${esc(r.e.name)}»${r.w.name !== r.e.name ? ` · ${esc(r.w.name)}` : ""} · через ${evLeft(r.w.start - now)}</small></span>${evScoreBtn(r.w)}</li>`).join("")}</ul>`;
+}
+
 function drawEvents() {
   const now = Date.now(), age = serverAge(now);
   const list = eventList(now, age);
@@ -102,10 +221,12 @@ function drawEvents() {
   const runHtml = running.map(e => {
     const pct = e.start && e.end ? Math.min(100, (now - e.start) / (e.end - e.start) * 100) : null;
     const endD = e.end ? new Date(e.end) : null;
+    const w = evWindows(e, age).find(x => x.start <= now && now < x.end);
     return `<div class="evc"${e.desc ? ` title="${esc(e.desc)}"` : ""}>
       <div class="evc-h">${evIcon(e, "big")}<div class="evc-t"><b>${esc(e.name)}</b>
         <span>${e.end ? `осталось <em>${evLeft(e.end - now)}</em>` : "идёт"}</span></div></div>
       ${pct !== null ? `<div class="ev-bar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ""}
+      ${w ? evTipHtml(e, w, now) : ""}
       <div class="evc-f"><span>${endD ? `до ${evFmtTime.format(endD)}, ${evFmtDate.format(endD)}` : ""}</span>${evGuideBtn(e, true)}</div>
     </div>`;
   }).join("");
@@ -125,10 +246,13 @@ function drawEvents() {
       <ul>${items.map(e => `<li class="evr"${e.desc ? ` title="${esc(e.desc)}"` : ""}>
         <span class="ev-time">${evFmtTime.format(new Date(e.start))}</span>${evIcon(e, "mid")}
         <span class="evr-t"><b>${esc(e.name)}</b><small>${[e.end ? fmtHuman((e.end - e.start) / 1000) : "",
-          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small></span>${evGuideBtn(e)}
+          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small>${(w => w ? evTipHtml(e, w, now) : "")(evWindows(e, age)[0])}</span>${evGuideBtn(e)}
       </li>`).join("")}</ul></div>`;
   }).join("");
 
+  const prep = evPrepHtml(list, now, age);
+  html($("#eventsPrep"), prep);
+  $("#eventsPrep").hidden = !prep;
   html($("#eventsNow"), runHtml || `<p class="hint">Сейчас ничего не идёт.</p>`);
   html($("#eventsSoon"), soonHtml || `<p class="hint">В ближайшие ${DAYS_AHEAD} дней событий не найдено.</p>`);
   $("#eventsNowN").textContent = running.length;
@@ -159,6 +283,7 @@ PAGES.events = {
         </details>
       </div>
       <section class="card ev-now"><h2>${icon("clock")} Идут сейчас <small id="eventsNowN"></small></h2><div class="ev-grid" id="eventsNow"></div></section>
+      <section class="card ev-prep" id="eventsPrep" hidden></section>
       <h2 class="ev-soon-h">${icon("calendar")} Скоро</h2>
       <div class="ev-days" id="eventsSoon"></div>`);
     const inp = $("#serverAge");
@@ -170,6 +295,15 @@ PAGES.events = {
     $("#eventsBody").addEventListener("click", e => {
       const b = e.target.closest("[data-guide]");
       if (b && typeof gotoGuide === "function") gotoGuide(b.dataset.guide, b.dataset.sec);
+      const sc = e.target.closest("[data-score]");
+      if (sc && typeof CALC !== "undefined") {
+        // калькулятор «Очки событий» с этим событием и этапом
+        const ho = { score: { ev: sc.dataset.score, stage: +sc.dataset.stage || 0 } };
+        CALC.tab = "score";
+        store("calcTab", "score");
+        if (PAGES.calc.inited) CALC.go("score", ho); else CALC.handoff = ho;
+        location.hash = "calc";
+      }
     });
     drawEvents();
     setInterval(() => { if (!$("#page-events").hidden) drawEvents(); }, 30000);

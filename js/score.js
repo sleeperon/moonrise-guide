@@ -46,8 +46,10 @@ function scoreView(body) {
   const ho = CALC.handoff && CALC.handoff.score;
   if (ho) { Object.assign(st.inp, ho.inp || {}); if (ho.ev) { st.ev = ho.ev; st.stage = ho.stage || 0; } }
   const byId = id => S.events.find(e => String(e.id) === String(id));
-  // событие по умолчанию — Славный Владыка (или его версия) для возраста сервера
-  if (!byId(st.ev)) st.ev = (S.events.find(e => e.stages.length > 1 && scAgeOk(e.age, days)) || S.events[0]).id;
+  // событие по умолчанию — Славный Владыка (на молодых серверах) или Владыка Всех Земель для возраста сервера
+  const pref = ["Славный Владыка", "Владыка Всех Земель"];
+  if (!byId(st.ev)) st.ev = (pref.map(n => S.events.find(e => e.n === n && scAgeOk(e.age, days))).find(Boolean)
+    || S.events.find(e => e.stages.length > 1 && scAgeOk(e.age, days)) || S.events[0]).id;
 
   body.innerHTML = `<div class="grid2">
     <div class="card stack">
@@ -73,7 +75,7 @@ function scoreView(body) {
     st.stage = Math.min(st.stage, ev.stages.length - 1);
     $("#sImg").innerHTML = gimg("ev", ev.n, "bt-img") || icon("star");
     $("#sStageL").hidden = ev.stages.length < 2;
-    $("#sStages").innerHTML = ev.stages.map((s, i) => `<option value="${i}" ${i === st.stage ? "selected" : ""}>${i + 1}. ${esc(scName(s))} · ${s.dur} ч</option>`).join("");
+    $("#sStages").innerHTML = ev.stages.map((s, i) => `<option value="${i}" ${i === st.stage ? "selected" : ""}>${i + 1}. ${esc(scName(s))}${s.dur ? ` · ${s.dur} ч` : ""}</option>`).join("");
   }
   function drawInputs() {
     const ev = byId(st.ev), stage = ev.stages[st.stage], R = S.rules;

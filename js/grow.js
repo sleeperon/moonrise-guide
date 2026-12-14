@@ -16,6 +16,18 @@ function growTiles(items) {
     stat(growName(id), fmtShort(n), fmt(n), "item", gimg("item", id) || "gem", "c-gold")).join("");
 }
 
+/* Очки «Испытания Оберегов» (правило 60 «Получить Материалы Оберегов»), если получить материалы в день события:
+   Стружка — по цене за единицу опыта, камни — за штуку. null — нет данных об очках. */
+function growCharmPts(r, G) {
+  const R = DATA.score && DATA.score.rules["60"];
+  if (!R) return null;
+  const price = Object.fromEntries(R.rows.map(x => [x[3].replace("item:", ""), x[1]]));
+  const perExp = Math.max(0, ...G.charm.shav.map(([id, v]) => price[id] && v ? price[id] / v : 0));
+  let pts = Math.round(r.exp * perExp);
+  for (const [id, n] of Object.entries(r.items)) pts += (price[id] || 0) * n;
+  return { pts, perExp, price };
+}
+
 // расчёт по виду прокачки: {exp, items: {id: шт.}, pow?, notes: []}
 function growCalc(kind, a, b, G) {
   const out = { exp: 0, items: {}, notes: [] };
@@ -95,10 +107,12 @@ function growView(body) {
         ${list.length && r.exp ? stat("Хватает", haveExp >= r.exp ? "да" : `${Math.floor(haveExp / r.exp * 100)}%`, miss ? `не хватает ${fmtShort(miss)} опыта` : `в запасе ${fmtShort(haveExp)} опыта`, haveExp >= r.exp ? "ok" : "", "scales", haveExp >= r.exp ? "c-ok" : "c-accent") : ""}
         ${r.pow ? stat("Сила", "+" + fmtShort(r.pow), fmt(r.pow), "", "shield", "c-accent") : ""}
         ${growTiles(r.items)}
+        ${kind === "charm" && (ev => ev && ev.pts ? stat("Очки «Испытания Оберегов»", fmtShort(ev.pts), "если получить всё это в день события", "", gimg("ev", "Испытание Оберегов") || "star", "c-accent") : "")(growCharmPts(r, G))}
       </div>
       ${fill ? `<div class="plist"><h3>${icon("arrow")}Добрать ${fmtShort(miss)} опыта</h3><div class="fills">${fill}</div>
         <p class="hint">Любым из предметов — или сочетанием.</p></div>` : ""}
       ${notes}
+      ${kind === "charm" && (ev => ev && ev.pts ? `<p class="hint ih">${icon("bulb")}<span>Стружку и Точильные камни выгоднее получать в день «Испытания Оберегов»: ${fmt(ev.perExp)} очков за единицу опыта Стружки, ${fmt(ev.price["314001"] || 0)} за Точильный и ${fmt(ev.price["314002"] || 0)} за Редкий Точильный камень. Сундуки с ними не открывайте заранее.</span></p>` : "")(growCharmPts(r, G))}
       ${kind === "saint" ? `<p class="hint ih">${icon("info")}<span>Сила Святой засчитывается в событиях «Сила». Опыт — по таблице игры ${esc(DATA.meta.version)}.</span></p>` : ""}`;
   }
   function setLv(i, v) { const l = lvOf(st.kind); l[i] = v; if (i === 0 && l[1] < v) l[1] = v; st.lv[st.kind] = l; }
