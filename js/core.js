@@ -5,7 +5,8 @@
 const SITE = { clan: "" };
 
 const DATA = {};
-const RES_KEYS = ["food", "wood", "steel", "fuel"];
+const RES_KEYS = ["food", "wood", "steel", "fuel"];   // основные ресурсы (на них действуют скидки)
+const COST_KEYS = [...RES_KEYS, "ess"];                // + Эссенция (Дух Зверя, Круг Призыва)
 
 /* ---------- форматирование ---------- */
 const nf = new Intl.NumberFormat("ru-RU");
@@ -112,7 +113,7 @@ function gimg(kind, id, cls) {
 }
 function resIcon(k, cls) { return gimg("res", k, cls) || icon(k, "c-" + k); }
 function costChips(cost, mult) {
-  const keys = RES_KEYS.filter(k => cost[k]);
+  const keys = COST_KEYS.filter(k => cost[k]);
   if (!keys.length) return '<span class="mutedc">без ресурсов</span>';
   return '<div class="chips">' + keys.map(k =>
     `<span class="chip">${resIcon(k, "ch")} ${esc(resName(k))} <b>${fmtShort(cost[k] * (mult || 1))}</b></span>`).join("") + "</div>";
@@ -126,7 +127,7 @@ function stat(k, v, s, cls, ic, icCls) {
   return `<div class="stat ${cls || ""}">${ic ? `<span class="si">${ic[0] === "<" ? ic : icon(ic, icCls)}</span>` : ""}<div class="k">${esc(k)}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
 }
 function resStats(cost, mult) {
-  return RES_KEYS.filter(k => cost[k]).map(k =>
+  return COST_KEYS.filter(k => cost[k]).map(k =>
     stat(resName(k), fmtShort(cost[k] * (mult || 1)), fmt(cost[k] * (mult || 1)), "res-" + k, gimg("res", k) || k, "c-" + k)).join("");
 }
 function fact(ic, n, label) {
