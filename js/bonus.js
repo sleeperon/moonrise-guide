@@ -1,6 +1,6 @@
 /* Мои бонусы к стройке и к исследованиям: скорость по источникам (или итог из игры), Снаряжение
-   Инженера / Учёного и другие снижения цены, бесплатное ускорение. Данные — data/bonus.json
-   (bonus_data.py, разделы build и tech), настройки — в браузере. */
+   Инженера / Учёного и другие снижения цены, бесплатное ускорение, помощь альянса. Данные — data/bonus.json
+   (bonus_data.py, разделы build и tech) и meta.help (Посольство), настройки — в браузере. */
 "use strict";
 
 function makeBonus(kind, o) { return Object.assign(Object.create(BONUS_PROTO), { kind }, o); }
@@ -11,7 +11,7 @@ const BONUS_PROTO = {
   state() {
     const old = (store(this.oldKey) || {}).bonus || 0;
     const s = Object.assign({ mode: old ? "total" : "src", total: old, other: 0, src: {}, gear: {},
-      cost: {}, costOther: 0, free: this.freeDefault }, store(this.key) || {});
+      cost: {}, costOther: 0, free: this.freeDefault, help: true, helpNum: "", helpSec: "" }, store(this.key) || {});
     for (const k of ["src", "gear", "cost"]) s[k] = s[k] || {};
     return s;
   },
@@ -56,7 +56,20 @@ const BONUS_PROTO = {
     add("all", parseFloat(s.costOther) || 0, "%");
     for (const k of RES_KEYS) out.pct[k] = Math.min(100, out.pct[k]);
     out.speed = Math.round(out.speed * 100) / 100;
+    Object.assign(out, this.helpOf(s));
     return out;
+  },
+
+  /* Помощь альянса: каждая помощь снимает с таймера несколько секунд. Сколько помощей и по сколько секунд —
+     по уровню Посольства («Попытки Помощи», «Помощь союзнику (сек.)»); свои числа главнее. */
+  embassy() {
+    try { return typeof PLAN !== "undefined" ? PLAN.cityLevels()["402000"] || 0 : 0; } catch (e) { return 0; }
+  },
+  helpOf(s) {
+    const lv = this.embassy(), row = (DATA.meta.help || [])[lv - 1] || [0, 0];
+    const num = s.helpNum !== "" && s.helpNum != null ? Math.max(0, +s.helpNum || 0) : row[0];
+    const sec = s.helpSec !== "" && s.helpSec != null ? Math.max(0, +s.helpSec || 0) : row[1];
+    return { embLv: lv, helpBase: row, helpN: num, helpS: sec, help: s.help !== false ? num * sec : 0 };
   },
 
   // цена одного уровня после снижения: сначала проценты, потом вычет (порядок с игрой не сверен)
@@ -65,8 +78,8 @@ const BONUS_PROTO = {
     for (const k in cost) o[k] = Math.max(0, cost[k] * (1 - (c.pct[k] || 0) / 100) - (c.flat[k] || 0));
     return o;
   },
-  // время одного уровня: бонус скорости, потом бесплатное ускорение
-  levelTime(sec, c) { return Math.max(0, withBonus(sec, c.speed) - c.free * 60); },
+  // время одного уровня: бонус скорости, потом помощь альянса и бесплатное ускорение
+  levelTime(sec, c) { return Math.max(0, withBonus(sec, c.speed) - (c.help || 0) - c.free * 60); },
 
   hasCost(c) { return RES_KEYS.some(k => c.pct[k] || c.flat[k]); },
   costText(c, k) {
@@ -175,12 +188,28 @@ const BONUS_PROTO = {
         <div class="row"><label class="f bnum">Минут на каждый уровень
           <input type="number" inputmode="decimal" min="0" step="1" data-bf="free" value="${esc(s.free)}"></label></div>
         <p class="hint ih" title="${esc(this.freeTitle)}">${icon("info")}<span>${esc(this.freeHint)}</span></p>
+      </div>
+      <div class="bsec">
+        <div class="bsec-h"><h3>${icon("banner")}Помощь альянса</h3></div>
+        <label class="tgl"><input type="checkbox" data-bf="help" ${s.help !== false ? "checked" : ""}><span class="tg" aria-hidden="true"></span>
+          <span class="tgt"><b>Учитывать помощь</b><small>Союзники жмут «Помочь» на каждом таймере</small></span></label>
+        <div class="row">
+          <label class="f bnum">Помощей на таймер
+            <input type="number" inputmode="numeric" min="0" step="1" data-bf="helpNum" value="${esc(s.helpNum ?? "")}"></label>
+          <label class="f bnum">Секунд за помощь
+            <input type="number" inputmode="numeric" min="0" step="1" data-bf="helpSec" value="${esc(s.helpSec ?? "")}"></label></div>
+        <p class="hint ih">${icon("info")}<span data-id="helpInfo"></span></p>
       </div>`;
 
     const refresh = () => {
       this.save(s);
       const c = this.calc(s);
       q('[data-id="speedTot"]').textContent = `+${c.speed}%`;
+      q('[data-bf="helpNum"]').placeholder = c.helpBase[0];
+      q('[data-bf="helpSec"]').placeholder = c.helpBase[1];
+      q('[data-id="helpInfo"]').innerHTML = c.embLv
+        ? `Посольство ${esc(lvName("402000", c.embLv))} (из «Моего города»): ${c.helpBase[0]} × ${c.helpBase[1]} сек. Итого −${fmtHuman(c.helpN * c.helpS)} с каждого уровня. Пустые поля — числа из игры.`
+        : "Посольства нет — помощь недоступна. Уровень Посольства задаётся в «Моём городе».";
       root.querySelectorAll("[data-sum]").forEach(el => {
         const [kind, gid] = el.dataset.sum.split(":");
         if (kind === "speed") el.textContent = c.groups[gid] ? `+${+c.groups[gid].toFixed(2)}%` : "";
@@ -197,10 +226,11 @@ const BONUS_PROTO = {
         t.closest(".brow").classList.toggle("on", !!v);
         refresh();
       } else if (t.dataset.bf) {
-        s[t.dataset.bf] = t.value;
+        s[t.dataset.bf] = t.type === "checkbox" ? t.checked : t.value;
         refresh();
       }
     };
+    this.refresh = refresh;   // «Мой город» поменялся — пересчитать помощь по Посольству
     root.onclick = e => {
       const m = e.target.closest("[data-mode]");
       if (m) {
@@ -234,6 +264,7 @@ const BONUS_PROTO = {
       <span class="bs">${icon("clock")}<b>+${c.speed}%</b> скорость</span>
       <span class="bs">${icon(this.icon)}${cost.length ? `<b>${cost.map(k => resIcon(k, "ch")).join("")}</b> дешевле` : "цена без скидок"}</span>
       <span class="bs">${icon("hourglass")}<b>${+c.free} мин</b> бесплатно</span>
+      ${c.help ? `<span class="bs">${icon("banner")}<b>−${fmtHuman(c.help)}</b> помощь</span>` : ""}
       <button type="button" class="btn ghost s" data-act="bonus">${icon("spark")}Настроить</button></div>`;
   },
 };
