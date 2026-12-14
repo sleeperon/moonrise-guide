@@ -1,0 +1,234 @@
+/* Мои бонусы к стройке: скорость по источникам (или итог из игры), Снаряжение Инженера и другие
+   снижения цены, бесплатное ускорение. Данные — data/bonus.json (bonus_data.py), настройки — в браузере. */
+"use strict";
+
+const BONUS = {
+  key: "buildBonus",
+  // настройки по умолчанию; старый единый «бонус скорости» из калькулятора переносится в режим «итог»
+  state() {
+    const old = (store("build") || {}).bonus || 0;
+    const s = Object.assign({ mode: old ? "total" : "src", total: old, other: 0, src: {}, gear: {},
+      cost: {}, costOther: 0, free: 5 }, store(this.key) || {});
+    for (const k of ["src", "gear", "cost"]) s[k] = s[k] || {};
+    return s;
+  },
+  save(s) { store(this.key, s); },
+
+  // значение строки по сохранённой настройке: lv — уровень (0 — нет), on — галочка, opt — номер варианта (0 — нет)
+  rowVal(r, set) {
+    if (!set) return 0;
+    if (r.k === "lv") return r.v[set - 1] || 0;
+    if (r.k === "on") return r.v || 0;
+    if (r.k === "opt") return (r.o[set - 1] || [])[1] || 0;
+    return 0;
+  },
+
+  /* Итог: скорость %, по группам; снижение цены: проценты и вычеты по ресурсам; бесплатные минуты. */
+  calc(s) {
+    const B = DATA.bonus;
+    const out = { speed: 0, groups: {}, pct: { food: 0, wood: 0, steel: 0, fuel: 0 },
+      flat: { food: 0, wood: 0, steel: 0, fuel: 0 }, free: Math.max(0, parseFloat(s.free) || 0), gearN: 0 };
+    if (s.mode === "total") out.speed = parseFloat(s.total) || 0;
+    else if (B) {
+      for (const g of B.speed) {
+        const v = g.rows.reduce((a, r) => a + this.rowVal(r, s.src[r.id]), 0);
+        out.groups[g.id] = v;
+        out.speed += v;
+      }
+      out.speed += parseFloat(s.other) || 0;
+    }
+    const add = (res, v, u) => {
+      for (const k of res === "all" ? RES_KEYS : [res]) (u === "%" ? out.pct : out.flat)[k] += v;
+    };
+    if (B) {
+      for (const p of B.gear) {
+        const fx = p.st[s.gear[p.part]];
+        if (!fx) continue;
+        out.gearN++;
+        for (const [res, v, u] of fx) add(res, v, u);
+      }
+      for (const g of B.cost) for (const r of g.rows) add(r.res, this.rowVal(r, s.cost[r.id]), r.u);
+    }
+    add("all", parseFloat(s.costOther) || 0, "%");
+    for (const k of RES_KEYS) out.pct[k] = Math.min(100, out.pct[k]);
+    out.speed = Math.round(out.speed * 100) / 100;
+    return out;
+  },
+
+  // цена одного уровня после снижения: сначала проценты, потом вычет (порядок с игрой не сверен)
+  levelCost(cost, c) {
+    const o = {};
+    for (const k in cost) o[k] = Math.max(0, cost[k] * (1 - c.pct[k] / 100) - c.flat[k]);
+    return o;
+  },
+  // время одного уровня: бонус скорости, потом бесплатное ускорение
+  levelTime(sec, c) { return Math.max(0, withBonus(sec, c.speed) - c.free * 60); },
+
+  hasCost(c) { return RES_KEYS.some(k => c.pct[k] || c.flat[k]); },
+  costText(c, k) {
+    const parts = [];
+    if (c.pct[k]) parts.push(`−${+c.pct[k].toFixed(2)}%`);
+    if (c.flat[k]) parts.push(`−${fmtShort(c.flat[k])}`);
+    return parts.join(" и ");
+  },
+
+  /* ---------- панель настроек ---------- */
+  rowIcon(r, g) {
+    return (r.ic && gimg("bonus", r.ic, "bi-img")) || (r.tech && gimg("tech", r.tech, "bi-img"))
+      || (r.item && gimg("item", r.item, "bi-img")) || (r.hero && gimg("hero", r.hero, "bi-img face"))
+      || this.groupIcon(g);
+  },
+  groupIcon(g) {
+    return (g.ic && gimg("bonus", g.ic, "bi-img")) || (g.term && tImg(g.term, "bi-img")) || icon("star");
+  },
+  valText(v, u) { return u === "" ? `−${fmtShort(v)}` : `${u === "%" ? "−" : "+"}${+(+v).toFixed(2)}%`; },
+  control(r, set, kind) {
+    const u = kind === "cost" ? (r.u ?? "%") : "+";
+    const vt = v => (u === "+" ? `+${+(+v).toFixed(2)}%` : this.valText(v, u));
+    const attrs = `data-b="${kind}" data-r="${esc(r.id)}"`;
+    if (r.k === "on") {
+      return `<span class="bsw"><input type="checkbox" ${attrs} ${set ? "checked" : ""}><b>${vt(r.v)}</b></span>`;
+    }
+    const opts = r.k === "lv"
+      ? r.v.map((v, i) => [`${i + 1} ур. · ${vt(v)}`, i + 1])
+      : r.o.map((o, i) => [`${o[0]} · ${vt(o[1])}`, i + 1]);
+    return `<select ${attrs}><option value="0">нет</option>${opts.map(([l, v]) =>
+      `<option value="${v}" ${v === +set ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  },
+  rowsHtml(g, sets, kind) {
+    return g.rows.map(r => `<label class="brow${sets[r.id] ? " on" : ""}" title="${esc(r.hint || "")}">
+        <span class="bi">${this.rowIcon(r, g)}</span>
+        <span class="bn">${esc(r.n)}${r.hint ? `<small>${esc(r.hint)}</small>` : ""}</span>
+        ${this.control(r, sets[r.id], kind)}</label>`).join("");
+  },
+  groupHtml(g, sets, kind, sum) {
+    return `<details class="bgrp" data-g="${g.id}" ${sum ? "open" : ""}>
+      <summary><span class="bi">${this.groupIcon(g)}</span><span class="bt">${esc(g.t)}</span>
+        <span class="bv" data-sum="${kind}:${g.id}">${sum ? (kind === "speed" ? `+${+sum.toFixed(2)}%` : "вкл.") : ""}</span></summary>
+      <div class="brows">${this.rowsHtml(g, sets, kind)}</div></details>`;
+  },
+  gearHtml(s) {
+    const B = DATA.bonus;
+    const fx = list => list.map(([res, v, u]) =>
+      `<span class="gfx">${resIcon(res, "ch")}${this.valText(v, u)}</span>`).join("");
+    return `<div class="gslots">${B.gear.map(p => {
+      const cur = s.gear[p.part] || 0;
+      return `<div class="gslot${cur ? " on" : ""}">
+        <span class="gi">${gimg("bonus", p.ic, "gi-img") || icon("hammer")}</span>
+        <b>${esc(p.n)}</b>
+        <div class="seg">${[0, ...Object.keys(p.st).map(Number)].map(st =>
+          `<button type="button" data-gp="${p.part}" data-gs="${st}" aria-pressed="${st === +cur}">${st ? st + "★" : "—"}</button>`).join("")}</div>
+        <div class="gfxs">${cur ? fx(p.st[cur]) : `<span class="mutedc">—</span>`}</div>
+      </div>`;
+    }).join("")}</div>
+    <div class="gall">Надеть всё: ${[...new Set(B.gear.flatMap(p => Object.keys(p.st)))].map(st =>
+      `<button type="button" class="btn ghost s" data-gall="${st}">${st}★</button>`).join("")}
+      <button type="button" class="btn ghost s" data-gall="0">снять</button></div>`;
+  },
+
+  /* Панель целиком. onChange() вызывается после каждой правки — калькулятор пересчитывает итог. */
+  panel(root, onChange) {
+    const B = DATA.bonus;
+    const s = this.state();
+    if (!B) { root.innerHTML = `<p class="hint">Нет файла data/bonus.json — соберите его скриптом build_data.py.</p>`; return; }
+    const c0 = this.calc(s);
+    root.innerHTML = `<div class="bhead"><h2>${icon("spark")}Мои бонусы к стройке</h2>
+        <span class="hint">Для всех зданий, запоминаются в браузере.</span></div>
+      <div class="bsec">
+        <div class="bsec-h"><h3>${icon("clock")}Скорость стройки <b class="btot" id="bSpeedTot"></b></h3>
+          <div class="bmode" role="tablist">
+            <button type="button" data-mode="src" aria-selected="${s.mode === "src"}">По источникам</button>
+            <button type="button" data-mode="total" aria-selected="${s.mode === "total"}">Знаю итог</button></div></div>
+        <div id="bTotal" ${s.mode === "total" ? "" : "hidden"}>
+          <label class="f bnum">Скорость Строительства, %
+            <input type="number" inputmode="decimal" min="0" step="0.1" data-bf="total" value="${esc(s.total)}"></label>
+          <p class="hint ih">${icon("info")}<span>Итог есть в игре: Профиль → Бонусы → Скорость Строительства.</span></p>
+        </div>
+        <div id="bSrc" ${s.mode === "src" ? "" : "hidden"}>
+          <div class="bgroups">${B.speed.map(g => this.groupHtml(g, s.src, "speed", c0.groups[g.id])).join("")}
+            <div class="bgrp other"><label class="f bnum">Что-то ещё, %
+              <input type="number" inputmode="decimal" step="0.1" data-bf="other" value="${esc(s.other || "")}" placeholder="0"></label>
+              <p class="hint">Святая, VIP, крепости сезона.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="bsec">
+        <div class="bsec-h"><h3>${icon("hammer")}Снаряжение Инженера <span class="mutedc">· цена ниже</span></h3></div>
+        <div id="bGear">${this.gearHtml(s)}</div>
+        <p class="hint ih">${icon("info")}<span>Дешевле <b>каждый уровень</b>. Время не сокращает.</span></p>
+      </div>
+      <div class="bsec">
+        <div class="bsec-h"><h3>${icon("scales")}Ещё снижают цену</h3></div>
+        <div class="bgroups">${B.cost.map(g => this.groupHtml(g, s.cost, "cost",
+          g.rows.some(r => s.cost[r.id]))).join("")}
+          <div class="bgrp other"><label class="f bnum">Скидка на все ресурсы, %
+            <input type="number" inputmode="decimal" step="0.1" min="0" data-bf="costOther" value="${esc(s.costOther || "")}" placeholder="0"></label></div>
+        </div>
+      </div>
+      <div class="bsec">
+        <div class="bsec-h"><h3>${icon("hourglass")}Бесплатное ускорение</h3></div>
+        <div class="row"><label class="f bnum">Минут на каждый уровень
+          <input type="number" inputmode="decimal" min="0" step="1" data-bf="free" value="${esc(s.free)}"></label></div>
+        <p class="hint ih" title="Кнопка «Бесплатно» появляется, когда до конца стройки осталось столько минут. Больше дают VIP, «Ария Роз» (+80), таланты Сары и Линды, связка «Колючие Розы».">${icon("info")}<span>Без VIP — 5 мин.</span></p>
+      </div>`;
+
+    const refresh = () => {
+      this.save(s);
+      const c = this.calc(s);
+      $("#bSpeedTot").textContent = `+${c.speed}%`;
+      root.querySelectorAll("[data-sum]").forEach(el => {
+        const [kind, gid] = el.dataset.sum.split(":");
+        if (kind === "speed") el.textContent = c.groups[gid] ? `+${+c.groups[gid].toFixed(2)}%` : "";
+        else el.textContent = B.cost.find(g => g.id === gid).rows.some(r => s.cost[r.id]) ? "вкл." : "";
+      });
+      onChange(c);
+    };
+    root.oninput = e => {
+      const t = e.target;
+      if (t.dataset.b) {
+        const sets = t.dataset.b === "speed" ? s.src : s.cost;
+        const v = t.type === "checkbox" ? (t.checked ? 1 : 0) : +t.value;
+        if (v) sets[t.dataset.r] = v; else delete sets[t.dataset.r];
+        t.closest(".brow").classList.toggle("on", !!v);
+        refresh();
+      } else if (t.dataset.bf) {
+        s[t.dataset.bf] = t.value;
+        refresh();
+      }
+    };
+    root.onclick = e => {
+      const m = e.target.closest("[data-mode]");
+      if (m) {
+        s.mode = m.dataset.mode;
+        root.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-selected", b === m));
+        $("#bTotal").hidden = s.mode !== "total";
+        $("#bSrc").hidden = s.mode !== "src";
+        refresh();
+        return;
+      }
+      const g = e.target.closest("[data-gp]"), all = e.target.closest("[data-gall]");
+      if (g || all) {
+        if (g) {
+          if (+g.dataset.gs) s.gear[g.dataset.gp] = +g.dataset.gs; else delete s.gear[g.dataset.gp];
+        } else {
+          for (const p of B.gear) {
+            if (+all.dataset.gall && p.st[all.dataset.gall]) s.gear[p.part] = +all.dataset.gall; else delete s.gear[p.part];
+          }
+        }
+        $("#bGear").innerHTML = this.gearHtml(s);
+        refresh();
+      }
+    };
+    refresh();
+  },
+
+  /* Короткая сводка для карточки калькулятора: что сейчас учтено. */
+  summary(c) {
+    const cost = RES_KEYS.filter(k => c.pct[k] || c.flat[k]);
+    return `<div class="bsum">
+      <span class="bs">${icon("clock")}<b>+${c.speed}%</b> скорость</span>
+      <span class="bs">${icon("hammer")}${cost.length ? `<b>${cost.map(k => resIcon(k, "ch")).join("")}</b> дешевле` : "цена без скидок"}</span>
+      <span class="bs">${icon("hourglass")}<b>${+c.free} мин</b> бесплатно</span>
+      <button type="button" class="btn ghost s" data-act="bonus">${icon("spark")}Настроить</button></div>`;
+  },
+};
