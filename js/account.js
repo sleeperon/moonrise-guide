@@ -20,6 +20,7 @@ function accSummary() {
     ["scales", "Бонусы стройки", bonusSet(bb) ? "заданы" : "не заданы", "build"],
     ["scales", "Бонусы исследований", bonusSet(tb) ? "заданы" : "не заданы", "tech"],
     ["crown", "Способности героев", heroesTal ? `${heroesTal} ${plural(heroesTal, "герой", "героя", "героев")}` : "не отмечены", "talent"],
+    ["swords", "Мой отряд", store("squad") ? `${esc(store("squad").n || "свой")}${(store("squads") || []).length ? `, сохранено ${(store("squads") || []).length}` : ""}` : "не собран", "squad"],
   ];
 }
 
@@ -95,7 +96,7 @@ function accOpen() {
     });
     body.addEventListener("click", async e => {
       const go = e.target.closest("[data-acc-go]");
-      if (go) { close(); searchCalc(go.dataset.accGo); return; }
+      if (go) { close(); if (go.dataset.accGo === "squad") searchGoPage("squad"); else searchCalc(go.dataset.accGo); return; }
       const a = e.target.closest("[data-acc]");
       if (!a) return;
       const what = a.dataset.acc;

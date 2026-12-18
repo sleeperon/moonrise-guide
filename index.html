@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Гайдер Moonrise</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Неофициальный клановый гайдер по Myths of Moonrise: калькуляторы стройки, исследований, войск и ускорений, справочник и гайды.">
+<meta name="description" content="Неофициальный клановый гайдер по Myths of Moonrise: калькуляторы стройки, исследований и войск, сборка отряда и лучшие сетапы, справочник и гайды.">
 <meta name="theme-color" content="#131630">
 <link rel="icon" href="img/art-emblem.jpg">
 <link rel="manifest" href="manifest.json">
@@ -47,6 +47,8 @@
     <a class="brand" href="#calc"><img class="emb" src="img/art-emblem.jpg" alt=""><b>Гайдер</b><small id="clanName">Myths of Moonrise</small></a>
     <nav class="nav" aria-label="Разделы">
       <a href="#calc" data-page="calc" data-ic="hourglass">Калькуляторы</a>
+      <a href="#squad" data-page="squad" data-ic="swords">Отряд</a>
+      <a href="#setups" data-page="setups" data-ic="star">Сетапы</a>
       <a href="#ref" data-page="ref" data-ic="crown">Справочник</a>
       <a href="#guides" data-page="guides" data-ic="book">Гайды</a>
       <a href="#events" data-page="events" data-ic="calendar">События</a>
@@ -68,6 +70,35 @@
     </div>
     <div class="tiles" role="tablist" id="calcTabs"></div>
     <div id="calcBody"><p class="loading">Загружаю данные…</p></div>
+  </section>
+
+  <section id="page-squad" data-page="squad" hidden>
+    <div class="banner">
+      <div class="art" style="background-image:url('img/art-cat-war.jpg')"></div>
+      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
+      <div class="inner">
+        <span class="eyebrow" data-ic="swords">Зал Войны</span>
+        <h1>Отряд</h1>
+        <p class="lead">Соберите марш целиком и узнайте, на что он способен.</p>
+        <div class="facts" id="squadFacts"></div>
+      </div>
+    </div>
+    <div id="squadBody"><p class="loading">Загружаю данные…</p></div>
+  </section>
+
+  <section id="page-setups" data-page="setups" hidden>
+    <div class="banner">
+      <div class="art" style="background-image:url('img/art-cat-modes.jpg')"></div>
+      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
+      <div class="inner">
+        <span class="eyebrow" data-ic="star">Предел силы</span>
+        <h1>Сетапы</h1>
+        <p class="lead">Лучшие отряды на максимуме прокачки — для каждого рода войск.</p>
+        <div class="facts" id="setupsFacts"></div>
+      </div>
+    </div>
+    <div class="tiles" role="tablist" id="setupsTabs"></div>
+    <div id="setupsBody"><p class="loading">Загружаю данные…</p></div>
   </section>
 
   <section id="page-ref" data-page="ref" hidden>
@@ -140,6 +171,10 @@
 <script src="js/search.js"></script>
 <script src="js/account.js"></script>
 <script src="js/compare.js"></script>
+<script src="js/squad-core.js"></script>
+<script src="js/squad.js"></script>
+<script src="js/squad-edit.js"></script>
+<script src="js/setups.js"></script>
 <script src="js/pwa.js"></script>
 </body>
 </html>

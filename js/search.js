@@ -3,7 +3,7 @@
 "use strict";
 
 const SEARCH_KINDS = {
-  calc: "Калькуляторы", guide: "Гайды", sec: "Разделы гайдов", hero: "Герои", ev: "События",
+  page: "Страницы", calc: "Калькуляторы", guide: "Гайды", sec: "Разделы гайдов", hero: "Герои", ev: "События",
   bld: "Здания", tech: "Исследования", army: "Войска", item: "Предметы",
 };
 const SEARCH_LIMIT = { item: 8, sec: 6, guide: 6 };
@@ -47,6 +47,11 @@ function searchIndex() {
     ix.push({ kind, title, sub: sub || "", img: img || "", go, key: norm(title), text: text || "", body: norm(text || "") });
   const term = t => t ? `<img class="gimg ch" src="${t.src}" alt="" loading="lazy">` : "";
 
+  if (DATA.squad) {
+    add("page", "Отряд", "Сборка марша: герои, Дух, снаряжение, обереги — и против кого он лучше", icon("swords"), () => searchGoPage("squad"), "калькулятор отряда сетап марш атака защита статы бой соперник сила");
+    [1, 2, 3, 4].forEach(t => add("page", `Сетап: ${t === 4 ? "сбор" : SQ_T[t].toLowerCase()}`, "Лучший отряд на максимуме прокачки", tImg(SQ_T[t], "ch") || icon("star"),
+      () => { store("setupT", t); if (PAGES.setups.inited) { const b = $(`#setupsTabs [data-id="${t}"]`); if (b) b.click(); } searchGoPage("setups"); }, "сетапы максимум лучшие герои состав"));
+  }
   CALC_TABS.forEach(([id, t, ic, d, , imgT]) => add("calc", t, d, (imgT && tImg(imgT, "ch")) || icon(ic || "star"), () => searchCalc(id)));
   (DATA.guides || []).forEach(g => {
     const img = typeof guideIcon === "function" ? term(guideIcon(g)) : "";

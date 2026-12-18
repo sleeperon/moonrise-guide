@@ -204,6 +204,8 @@ async function loadData() {
   DATA.score = await fetch("data/score.json").then(r => r.ok ? r.json() : null).catch(() => null);
   // прокачка героев, Оберегов и Святой (grow_data.py)
   DATA.grow = await fetch("data/grow.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // бонусы отряда: снаряжение, герои, Духи, здания (squad_data.py)
+  DATA.squad = await fetch("data/squad.json").then(r => r.ok ? r.json() : null).catch(() => null);
   // что нового в обновлении (changes_data.py)
   DATA.changes = await fetch("data/changes.json").then(r => r.ok ? r.json() : null).catch(() => null);
 }
@@ -240,7 +242,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <p class="hint">Браузер не даёт читать файлы с диска напрямую. Откройте сайт через хостинг
       (GitHub Pages, Netlify) или локальный сервер: в папке сайта выполните <code>python -m http.server</code>
       и зайдите на <code>http://localhost:8000</code>.</p></div>`;
-    ["#calcBody", "#refBody", "#guidesBody", "#eventsBody"].forEach(s => html($(s), msg));
+    ["#calcBody", "#squadBody", "#setupsBody", "#refBody", "#guidesBody", "#eventsBody"].forEach(s => html($(s), msg));
     return;
   }
   // ссылка «поделиться городом» (?city=…): предложить загрузить, пока калькулятор ещё не нарисован
@@ -248,6 +250,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#dataInfo").textContent = `Данные: ${DATA.meta.version}, сборка ${DATA.meta.built}.`;
   $("#calcFacts").innerHTML = fact("castle", DATA.buildings.length, "зданий")
     + fact("flask", DATA.techs.length, "исследований") + fact("helmet", DATA.armies.length, "видов войск");
+  if (DATA.squad) {
+    $("#squadFacts").innerHTML = fact("crown", Object.keys(DATA.squad.heroes).length, "героев") + fact("moon", DATA.squad.beasts.length, "Духов") + fact("gem", DATA.squad.cells.length, "ячеек снаряжения");
+    $("#setupsFacts").innerHTML = fact("helmet", 4, "рода войск") + fact("star", 4, "ступени прокачки");
+  }
   $("#refFacts").innerHTML = fact("crown", DATA.heroes.length, "героев")
     + fact("gem", fmt(DATA.items.length), "предметов") + fact("castle", DATA.buildings.length, "зданий");
   const secs = new Set(DATA.guides.map(g => g.section || "Общее"));
