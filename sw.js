@@ -4,7 +4,7 @@
 
 const CORE = "gaider-core-v1", MEDIA = "gaider-media-v1";
 const DATA_FILES = ["meta", "buildings", "techs", "armies", "heroes", "items", "guides", "events", "icons",
-  "bonus", "score", "grow", "squad", "changes"].map(n => `data/${n}.json`);
+  "bonus", "score", "grow", "squad", "shops", "tower", "season", "ally", "changes"].map(n => `data/${n}.json`);
 
 // при установке: страница, все её скрипты и стили (по index.html) и данные
 self.addEventListener("install", e => {
@@ -51,7 +51,8 @@ async function cacheFirst(r) {
 // сеть, но не дольше 6 секунд, если есть сохранённая копия (плохой мобильный интернет)
 async function networkFirst(r) {
   const c = await caches.open(CORE);
-  const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; });
+  // no-cache: сверяемся с сервером, иначе после обновления новая страница может получить старый скрипт из кэша браузера
+  const net = fetch(r, { cache: "no-cache" }).then(res => { if (res.ok) c.put(r, res.clone()); return res; });
   net.catch(() => null);   // ответ мог прийти уже после копии
   const saved = async () => (await c.match(r, { ignoreSearch: true })) || (r.mode === "navigate" ? c.match("index.html") : null);
   try {

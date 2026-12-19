@@ -199,6 +199,10 @@ const SQ = {
   calc(S) {
     const parts = this.parts(S), T = {};
     parts.forEach(([, , st]) => this.add(T, st));
+    return this.sum(S, parts, T);
+  },
+  // T — сумма бонусов всех источников; отдельно от calc, чтобы быстро перебирать прибавки (js/stock.js)
+  sum(S, parts, T) {
     const castle = this.D().march[Math.max(0, (S.castle || 1) - 1)] || 0;
     const march = Math.round(castle + (T.M || 0));
     const rally = Math.round((this.D().rally[Math.max(0, (S.hall || 1) - 1)] || 0) + (T.R || 0));

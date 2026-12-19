@@ -9,6 +9,8 @@ const CALC = {
     this.tab = tab;
     store("calcTab", tab);
     $$("#calcTabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.id === tab)));
+    const pick = $("#calcPick select");
+    if (pick) { pick.value = tab; $("#calcPick .pic").innerHTML = calcPic(tab); }
     this.render();
     $("#page-calc").scrollIntoView({ behavior: "smooth", block: "start" });
   },
@@ -1093,9 +1095,21 @@ function unitCalc(body, mode) {
   draw();
 }
 
+// порядок и группы: на компьютере — плитки, на телефоне — один список
+const CALC_GROUPS = [["Город", ["build", "tech", "train", "heal", "speed", "res"]], ["Прокачка", ["grow", "talent", "refine", "stock", "shop"]],
+  ["Бой", ["hunt", "tower", "season"]], ["Клан и события", ["ally", "score"]]];
+function calcPic(id) { const t = CALC_TABS.find(x => x[0] === id) || CALC_TABS[0]; return (t[5] && tImg(t[5])) || icon(t[2]); }
+
 PAGES.calc = {
   init() {
+    const order = CALC_GROUPS.flatMap(g => g[1]), at = id => (order.includes(id) ? order.indexOf(id) : 99);
+    CALC_TABS.sort((a, b) => at(a[0]) - at(b[0]));
+    if (!CALC_VIEWS[CALC.tab]) CALC.tab = "build";
     pills($("#calcTabs"), CALC_TABS, CALC.tab, id => CALC.go(id));
+    const name = id => (CALC_TABS.find(t => t[0] === id) || [])[1];
+    const groups = CALC_GROUPS.map(([g, ids]) => `<optgroup label="${g}">${ids.filter(name).map(id => `<option value="${id}"${id === CALC.tab ? " selected" : ""}>${esc(name(id))}</option>`).join("")}</optgroup>`).join("");
+    $("#calcPick").innerHTML = `<span class="pic">${calcPic(CALC.tab)}</span><label class="fl">Калькулятор<select>${groups}</select></label>`;
+    $("#calcPick select").onchange = e => CALC.go(e.target.value);
     CALC.render();
   },
 };

@@ -52,7 +52,7 @@ function searchIndex() {
     [1, 2, 3, 4].forEach(t => add("page", `Сетап: ${t === 4 ? "сбор" : SQ_T[t].toLowerCase()}`, "Лучший отряд на максимуме прокачки", tImg(SQ_T[t], "ch") || icon("star"),
       () => { store("setupT", t); if (PAGES.setups.inited) { const b = $(`#setupsTabs [data-id="${t}"]`); if (b) b.click(); } searchGoPage("setups"); }, "сетапы максимум лучшие герои состав"));
   }
-  CALC_TABS.forEach(([id, t, ic, d, , imgT]) => add("calc", t, d, (imgT && tImg(imgT, "ch")) || icon(ic || "star"), () => searchCalc(id), id === "hunt" ? "квилла квиллы куры Падшие монстр рейд лесенка баг-отряд Адское Пламя тиры состав марша" : ""));
+  CALC_TABS.forEach(([id, t, ic, d, , imgT]) => add("calc", t, d, (imgT && tImg(imgT, "ch")) || icon(ic || "star"), () => searchCalc(id), id === "hunt" ? "квилла квиллы куры Падшие монстр рейд лесенка баг-отряд Адское Пламя тиры состав марша" : id === "shop" ? "магазин магазины обмен купить алмазы монеты выгодно медали испытаний где взять Обол Стикса" : id === "season" ? "сезон поход пылающий души предков душа трансуран фрагменты разрушение плацдарм" : id === "ally" ? "альянс клан вклад вклады честь технологии навыки альянса расширение" : id === "tower" ? "башня испытание испытания медали этаж уровень стражи финальная битва" : id === "stock" ? "рюкзак запас усилители осколки модификаторы потратить прокачать" : ""));
   (DATA.guides || []).forEach(g => {
     const img = typeof guideIcon === "function" ? term(guideIcon(g)) : "";
     add("guide", g.title, g.section, img || icon("book"), () => gotoGuide(g.slug), searchPlain(g.md));

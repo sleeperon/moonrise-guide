@@ -10,7 +10,9 @@ const GROW_KINDS = {
   saint: { n: "Святая", ic: "star" },
 };
 
-function growName(id) { return (DATA.grow && DATA.grow.names[id]) || (DATA.meta.itemNames || {})[id] || "Предмет " + id; }
+function growName(id) { return (DATA.grow && DATA.grow.names[id]) || (DATA.meta.itemNames || {})[id] || itemName(id) || "Предмет " + id; }
+let ITEM_NM = null;
+function itemName(id) { if (DATA.items && !ITEM_NM) ITEM_NM = Object.fromEntries(DATA.items.map(x => [x[0], x[1]])); return ITEM_NM && ITEM_NM[id]; }
 function growTiles(items) {
   return Object.entries(items).filter(([, n]) => n > 0).map(([id, n]) =>
     stat(growName(id), fmtShort(n), fmt(n), "item", gimg("item", id) || "gem", "c-gold")).join("");

@@ -206,13 +206,20 @@ async function loadData() {
   DATA.grow = await fetch("data/grow.json").then(r => r.ok ? r.json() : null).catch(() => null);
   // бонусы отряда: снаряжение, герои, Духи, здания (squad_data.py)
   DATA.squad = await fetch("data/squad.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // магазины: товары и их ценность в алмазах (shop_data.py)
+  DATA.shops = await fetch("data/shops.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // Башня Испытаний (tower_data.py)
+  DATA.tower = await fetch("data/tower.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // сезон «Пылающий Поход» (season_data.py) и Технологии Альянса (ally_data.py)
+  DATA.season = await fetch("data/season.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  DATA.ally = await fetch("data/ally.json").then(r => r.ok ? r.json() : null).catch(() => null);
   // что нового в обновлении (changes_data.py)
   DATA.changes = await fetch("data/changes.json").then(r => r.ok ? r.json() : null).catch(() => null);
 }
 
 function route() {
-  const page = (location.hash.replace("#", "") || "calc").split("-")[0];
-  const name = PAGES[page] ? page : "calc";
+  const page = (location.hash.replace("#", "") || "home").split("-")[0];
+  const name = PAGES[page] ? page : "home";
   $$("main > section").forEach(s => { s.hidden = s.dataset.page !== name; });
   $$(".nav a").forEach(a => {
     if (a.dataset.page === name) a.setAttribute("aria-current", "page");
@@ -247,7 +254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <p class="hint">Браузер не даёт читать файлы с диска напрямую. Откройте сайт через хостинг
       (GitHub Pages, Netlify) или локальный сервер: в папке сайта выполните <code>python -m http.server</code>
       и зайдите на <code>http://localhost:8000</code>.</p></div>`;
-    ["#calcBody", "#squadBody", "#setupsBody", "#refBody", "#guidesBody", "#eventsBody"].forEach(s => html($(s), msg));
+    ["#homeBody", "#calcBody", "#squadBody", "#setupsBody", "#refBody", "#guidesBody", "#eventsBody"].forEach(s => html($(s), msg));
     return;
   }
   // ссылка «поделиться городом» (?city=…): предложить загрузить, пока калькулятор ещё не нарисован

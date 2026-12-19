@@ -325,7 +325,8 @@ const SQP = {
         <span class="sq-cost">${SQ.priceHtml(x.P)}${x.rate ? `<span class="sq-co pt" title="Цена в очках событий">${x.P.miss.length ? "от " : ""}${fmtShort(x.P.pts)} очков</span>` : ""}</span></button>`).join("")}</div>
       <p class="hint">${rate ? "Выгода — прирост силы на одно потраченное очко. Материалы разные, поэтому меряем их очками, которые игра даёт за них в событиях."
         : "Прирост силы отряда за один шаг и его цена."} Время — без бонусов скорости. Нажмите — шаг применится.</p>
-      ${none.length ? `<p class="hint">Цены в очках нет: ${esc(none.join("; "))}.</p>` : ""}`
+      ${none.length ? `<p class="hint">Цены в очках нет: ${esc(none.join("; "))}.</p>` : ""}
+      <div class="sq-act"><button type="button" class="btn ghost s" data-sqa="stock">${tImg("Сундук с Материалами", "ch") || icon("scales")}Потратить запас</button></div>`
     : `<p class="hint">${rate && all.length ? "Для оставшихся шагов цены в таблицах нет — смотрите «сильнее всего»." : "Всё на максимуме — усиливать нечего."}</p>`}</section>`;
   },
 
@@ -358,6 +359,7 @@ const SQP = {
     } else if (a.dataset.sqa === "mine") this.open("mine");
     else if (a.dataset.sqa === "acc") this.open("acc");
     else if (a.dataset.sqa === "hunt" || a.dataset.sqa === "ladder") searchCalc("hunt", { hunt: { kind: a.dataset.sqa === "hunt" ? "quill" : "fire", who: "" } });
+    else if (a.dataset.sqa === "stock") searchCalc("stock");
     else if (a.dataset.sqa === "share") SHARE.squad(this.S);
   },
   // записать отряд в «Мои отряды» (одно имя — одна запись); возвращает его номер в списке

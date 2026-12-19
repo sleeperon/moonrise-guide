@@ -27,6 +27,7 @@ function accSummary() {
 function accRefresh() {
   // другие разделы читают настройки при отрисовке: перерисовать открытые
   if (PAGES.calc && PAGES.calc.inited) CALC.render();
+  if (PAGES.home && PAGES.home.inited) HOME.draw();
   if (PAGES.events && PAGES.events.inited && typeof drawEvents === "function") {
     const i = $("#serverAge");
     if (i) i.value = serverAge(Date.now());

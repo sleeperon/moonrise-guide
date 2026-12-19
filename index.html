@@ -44,7 +44,7 @@
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#calc"><img class="emb" src="img/art-emblem.jpg" alt=""><b>Гайдер</b><small id="clanName">Myths of Moonrise</small></a>
+    <a class="brand" href="#home" title="На главную"><img class="emb" src="img/art-emblem.jpg" alt=""><b>Гайдер</b><small id="clanName">Myths of Moonrise</small></a>
     <nav class="nav" aria-label="Разделы">
       <a href="#calc" data-page="calc" data-ic="hourglass">Калькуляторы</a>
       <a href="#squad" data-page="squad" data-ic="swords">Отряд</a>
@@ -57,7 +57,20 @@
 </header>
 
 <main class="wrap">
-  <section id="page-calc" data-page="calc">
+  <section id="page-home" data-page="home">
+    <div class="banner">
+      <div class="art" style="background-image:url('img/art-cat-newbie.jpg')"></div>
+      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
+      <div class="inner">
+        <span class="eyebrow" data-ic="star">Гайдер клана</span>
+        <h1>С чего начать</h1>
+        <p class="lead">Три ответа — и сайт покажет, что делать дальше.</p>
+      </div>
+    </div>
+    <div id="homeBody"><p class="loading">Загружаю данные…</p></div>
+  </section>
+
+  <section id="page-calc" data-page="calc" hidden>
     <div class="banner">
       <div class="art" style="background-image:url('img/art-calc.jpg')"></div>
       <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
@@ -68,6 +81,7 @@
         <div class="facts" id="calcFacts"></div>
       </div>
     </div>
+    <div class="card" id="calcPick"></div>
     <div class="tiles" role="tablist" id="calcTabs"></div>
     <div id="calcBody"><p class="loading">Загружаю данные…</p></div>
   </section>
@@ -177,6 +191,12 @@
 <script src="js/squad-edit.js"></script>
 <script src="js/setups.js"></script>
 <script src="js/hunt.js"></script>
+<script src="js/stock.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/tower.js"></script>
+<script src="js/season.js"></script>
+<script src="js/ally.js"></script>
+<script src="js/home.js"></script>
 <script src="js/pwa.js"></script>
 </body>
 </html>
