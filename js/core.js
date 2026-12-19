@@ -218,7 +218,12 @@ function route() {
     if (a.dataset.page === name) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  const p = PAGES[name];
+  const p = PAGES[name], tab = name === "calc" && location.hash.split("-")[1];   // #calc-hunt — сразу нужный калькулятор
+  if (tab && CALC_TABS.some(x => x[0] === tab) && CALC.tab !== tab) {
+    CALC.tab = tab;
+    store("calcTab", tab);
+    if (p.inited) CALC.go(tab);
+  }
   if (!p.inited && DATA.meta) { p.inited = true; p.init(); }
 }
 

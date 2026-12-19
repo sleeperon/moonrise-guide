@@ -64,8 +64,13 @@ const SQ = {
     return acc;
   },
   heroLines(id) { return (this.D().heroes[id] || {}).ln || []; },
-  abilityStats(id, dep) {
+  // nd — уровни узлов из калькулятора «Способности» {узел: ур.}; без них — по ступени dep
+  abilityStats(id, dep, nd) {
     const acc = {};
+    if (nd) {
+      this.heroLines(id).forEach(l => { const N = (this.D().lines[l] || {}).nd || {}; for (const n in N) if (nd[n]) acc[N[n][0]] = (acc[N[n][0]] || 0) + N[n][1][Math.min(N[n][1].length, nd[n]) - 1]; });
+      return acc;
+    }
     if (dep) this.heroLines(id).forEach(l => { const x = this.D().lines[l]; if (x && x.lv[dep]) this.add(acc, x.lv[dep]); });
     return acc;
   },
@@ -135,7 +140,17 @@ const SQ = {
     for (const [id, , k, v] of this.D().saint) { const l = this.lvOf(S.saint, id); if (l) acc[k] = (acc[k] || 0) + v[Math.min(v.length, l) - 1]; }
     return acc;
   },
-  acadStats(S) { const r = this.D().academy.filter(x => x[0] <= (S.acad || 0)).pop(); return r ? Object.assign({}, r[1]) : {}; },
+  // S.tech — точные уровни технологий {id: ур.}; без них — «изучено всё, что доступно на N ур.»
+  acadStats(S) {
+    if (S.tech) {
+      const acc = {};
+      for (const id in S.tech) for (const [k, v] of this.D().techs[id] || []) acc[k] = (acc[k] || 0) + v[Math.min(v.length, S.tech[id]) - 1];
+      return acc;
+    }
+    const r = this.D().academy.filter(x => x[0] <= (S.acad || 0)).pop();
+    return r ? Object.assign({}, r[1]) : {};
+  },
+  vipStats(S) { return Object.assign({}, this.D().vip[S.vip || 0]); },
   bondStats(S) { const acc = {}; this.D().bonds.forEach((b, i) => { const l = (S.bond || {})[i]; if (l) this.add(acc, b.lv[Math.min(l, b.lv.length) - 1][2]); }); return acc; },
   homeStats(S) { const acc = {}; for (const h in S.home || {}) this.add(acc, this.heroStats(h, S.home[h], true)); return acc; },
   manStats(S) {
@@ -151,7 +166,7 @@ const SQ = {
     const g = this.groups(), p = [];
     const add = (id, n, st) => { if (Object.values(st).some(v => v)) p.push([id, n, st]); };
     const her = {}, abl = {};
-    (S.hero || []).forEach(h => { if (h) { this.add(her, this.heroStats(h.id, h.f, false)); this.add(abl, this.abilityStats(h.id, h.dep)); } });
+    (S.hero || []).forEach(h => { if (h) { this.add(her, this.heroStats(h.id, h.f, false)); this.add(abl, this.abilityStats(h.id, h.dep, h.nd)); } });
     add("hero", "Герои в марше", her);
     add("abil", "Способности героев", abl);
     add("beast", "Дух Зверя", this.add(this.beastStats(S.beast), this.helperStats(S.help)));
@@ -174,6 +189,7 @@ const SQ = {
     add("trove", "Наследие Предков", this.add({}, this.D().trove, (S.trove || 0) / 100));
     add("ally", "Технологии Альянса", this.add({}, this.D().ally, (S.ally || 0) / 100));
     add("lord", "Навыки Владыки", this.add({}, this.D().lord, (S.lord || 0) / 100));
+    add("vip", "VIP", this.vipStats(S));
     add("office", "Должность", this.office(S));
     add("man", "Реликвии и прочее", this.manStats(S));
     return p;
@@ -249,19 +265,65 @@ const SQ = {
   empty(t = 1) {
     return { v: 1, n: "Мой отряд", t, tier: 10, cnt: 0, rows: [], castle: 30, hall: 30, hero: [null, null, null, null, null], beast: null, help: null, eq: {},
       jade: [], ref: [0, 0, 0, 0, 0, 0], charm: { n: {}, ex: {} }, home: {}, bond: {}, acad: 0, saint: { l: 0, c: {} }, glory: { l: 0, c: {} },
-      honor: { l: 0, c: {} }, trove: 0, ally: 0, lord: 0, office: 0, man: {}, fix: { on: false } };
+      honor: { l: 0, c: {} }, trove: 0, ally: 0, lord: 0, vip: 0, office: 0, man: {}, fix: { on: false } };
   },
-  // чужие или старые данные приводим к полному виду
+  // чужие (из ссылки) и старые данные: собираем отряд заново, берём только известные поля и числа в допустимых пределах
   norm(S) {
-    const E = this.empty(S && [1, 2, 3, 4].includes(S.t) ? S.t : 1), o = Object.assign(E, S || {});
-    if (!this.army(o.t, o.tier)) o.tier = this.tiers(o.t)[0];
-    o.hero = [0, 1, 2, 3, 4].map(i => { const h = (o.hero || [])[i]; return h && this.D().heroes[h.id] ? h : null; });
-    if (o.beast && !this.beast(o.beast.id)) o.beast = null;
-    if (o.help && !this.beast(o.help.id)) o.help = null;
-    for (const k of ["saint", "glory", "honor"]) o[k] = Object.assign({ l: 0, c: {} }, o[k]);
-    o.charm = Object.assign({ n: {}, ex: {} }, o.charm);
-    o.man = o.man || {}; o.fix = o.fix || { on: false }; o.home = o.home || {}; o.bond = o.bond || {}; o.eq = o.eq || {}; o.jade = o.jade || []; o.ref = o.ref || [0, 0, 0, 0, 0, 0];
-    o.rows = (o.rows || []).slice(0, SQ_MAXROWS);
+    const obj = x => (x && typeof x === "object" ? x : {}), arr = x => (Array.isArray(x) ? x : []), D = this.D(), G = this.groups();
+    const num = (v, max, min = 0) => { v = Number(v); return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : min; };
+    const int = (v, max, min) => Math.round(num(v, max, min));
+    // {id: число} — только известные id и значения больше нуля
+    const map = (x, ok, max) => { const o = {}; for (const k in obj(x)) if (ok(k)) { const v = int(x[k], typeof max === "function" ? max(k) : max); if (v) o[k] = v; } return o; };
+    const troop = t => ([1, 2, 3, 4].includes(+t) ? +t : 1), tierOf = (t, x) => (this.army(t, +x) ? +x : this.tiers(t)[0]);
+    S = obj(S);
+    const o = this.empty(troop(S.t));
+    if (S.n) o.n = String(S.n).slice(0, 40);
+    if (S.tier !== undefined || !this.army(o.t, o.tier)) o.tier = tierOf(o.t, S.tier);
+    o.cnt = int(S.cnt, 1e8);
+    o.rows = arr(S.rows).slice(0, SQ_MAXROWS).map(obj).map(r => ({ t: troop(r.t), tier: tierOf(troop(r.t), r.tier), p: int(r.p, 100) }));
+    o.castle = int(S.castle === undefined ? o.castle : S.castle, D.march.length, 1);
+    o.hall = int(S.hall === undefined ? o.hall : S.hall, D.rally.length, 1);
+    o.hero = [0, 1, 2, 3, 4].map(i => {
+      const h = obj(arr(S.hero)[i]), H = D.heroes[h.id];
+      if (!H) return null;
+      const x = { id: +h.id, f: int(h.f, H.f.length - 1), dep: [2, 3, 4, 5].includes(+h.dep) ? +h.dep : 0 };
+      if (h.nd) x.nd = map(h.nd, k => /^\d{1,9}$/.test(k), 99);
+      return x;
+    });
+    const beast = (b, min) => { b = obj(b); if (!this.beast(+b.id)) return null; const s = int(b.s, 11, min); return { id: +b.id, s, lv: s < 7 ? 0 : int(b.lv, 100), g: s < 7 ? 0 : int(b.g, 4) }; };
+    o.beast = beast(S.beast, 1); o.help = beast(S.help, 9);
+    for (const id in G) {
+      const g = obj(S.eq)[id];
+      if (!g) continue;
+      const cell = c => { c = obj(c); const st = G[id].stars.includes(+c.s) ? +c.s : 0; return { s: st, l: st ? int(c.l, this.lvMax(G[id].kind, st)) : 0, m: st >= 6 && G[id].mod ? int(c.m, 10) : 0 }; };
+      o.eq[id] = cell(g);
+      const own = {};
+      G[id].cells.forEach((_, i) => { if (obj(g.c)[i]) own[i] = cell(g.c[i]); });
+      if (Object.keys(own).length) o.eq[id].c = own;
+    }
+    o.jade = arr(S.jade).map(arr).filter(x => D.jade[x[0]]).map(x => [+x[0], int(x[1], 2), int(x[2], 10, 1), int(x[3], 2)]).filter(x => x[3]);
+    const K = DATA.grow && DATA.grow.refine ? DATA.grow.refine.kinds : [];
+    o.ref = o.ref.map((_, i) => int(arr(S.ref)[i], K[i] ? K[i][3].length - 1 : 40));
+    const ch = obj(S.charm);
+    o.charm.n = map(ch.n, k => ["4", "5", "6", "7"].includes(k), 200);
+    for (const h in obj(ch.ex)) { const x = arr(ch.ex[h]), r = int(x[0], 5); if (D.charms[h] && r) o.charm.ex[h] = [r, [0, 2, 4, 6].includes(+x[1]) ? +x[1] : 0]; }
+    for (const h in obj(S.home)) if (D.heroes[h]) o.home[h] = int(S.home[h], D.heroes[h].f.length - 1);
+    o.bond = map(S.bond, k => !!D.bonds[k], k => D.bonds[k].lv.length);
+    for (const [k, max] of [["saint", 32], ["glory", 50], ["honor", 90]]) {
+      const x = obj(S[k]), ids = new Set(D[k].map(r => String(r[0])));
+      o[k].l = int(x.l, max);
+      for (const id in obj(x.c)) if (ids.has(id)) o[k].c[id] = int(x.c[id], max);
+    }
+    o.acad = int(S.acad, 65);
+    if (S.tech) o.tech = map(S.tech, k => !!D.techs[k], k => D.techs[k][0][1].length);
+    for (const k of ["trove", "ally", "lord"]) o[k] = int(S[k], 100);
+    o.vip = int(S.vip, D.vip.length - 1);
+    o.office = int(S.office, D.office.length);
+    for (const k of ["a", "d", "h", "m", "r", "M", "R"]) { const v = num(obj(S.man)[k], k < "a" ? 1e8 : 1e6); if (v) o.man[k] = v; }
+    const fx = obj(S.fix);
+    o.fix.on = !!fx.on;
+    for (const k of ["a", "d", "h", "m", "r"]) if (fx[k] !== undefined && fx[k] !== null && fx[k] !== "") o.fix[k] = num(fx[k], 1e6);
+    if ([1, 2, 3, 4].includes(S.lvl)) o.lvl = S.lvl;
     return o;
   },
 
@@ -306,13 +368,13 @@ const SQ = {
   preset(level, t) {
     const P = {
       1: { n: "Старт", tier: 9, castle: 26, cap: 250, hf: [5, 2], dep: 0, beast: ["B", 4, 0, 0], gear: 4, gem: 3, ultra: 0, cry: 3, rune: 0, mod: 0, ref: [5, 2, 2, 0, 0, 0], charm: {}, exr: 0,
-        acad: 25, ally: 40, lord: 60, trove: 2, saint: 10, glory: 5, honor: 0, jade: null, home: 0, hf2: null, bond: 0 },
+        acad: 25, ally: 40, lord: 60, trove: 2, saint: 10, glory: 5, honor: 0, vip: 8, jade: null, home: 0, hf2: null, bond: 0 },
       2: { n: "Середина", tier: 11, castle: 35, cap: 540, hf: [5, 5], dep: 3, beast: ["A", 7, 30, 1, 240], gear: 6, gem: 5, ultra: 5, cry: 5, rune: 5, mod: 0, ref: [15, 12, 12, 10, 4, 4], charm: { 5: 14 }, exr: 4, exw: 4, exn: 14,
-        acad: 35, ally: 75, lord: 100, trove: 15, saint: 18, glory: 20, honor: 0, jade: [1, 5], home: 4, hf2: [5, 3], bond: 1 },
+        acad: 35, ally: 75, lord: 100, trove: 15, saint: 18, glory: 20, honor: 0, vip: 10, jade: [1, 5], home: 4, hf2: [5, 3], bond: 1 },
       3: { n: "Сильный", tier: 12, castle: 42, cap: 720, hf: [6, 5], dep: 4, beast: ["A", 9, 60, 3, 480], gear: 7, gem: 6, ultra: 6, cry: 7, rune: 6, mod: 3, ref: [24, 20, 22, 20, 14, 10], charm: { 5: 24, 6: 10 }, exr: 5, exw: 4, exn: 24,
-        acad: 45, ally: 100, lord: 100, trove: 30, saint: 24, glory: 30, honor: 40, jade: [2, 5], home: 8, hf2: [5, 8], bond: 2 },
+        acad: 45, ally: 100, lord: 100, trove: 30, saint: 24, glory: 30, honor: 40, vip: 14, jade: [2, 5], home: 8, hf2: [5, 8], bond: 2 },
       4: { n: "Максимум", tier: 99, castle: 90, cap: 0, hf: [6, 8], dep: 5, beast: ["A", 11, 100, 4], gear: 9, gem: 9, ultra: 9, cry: 9, rune: 9, mod: 10, ref: [40, 40, 40, 40, 40, 30], charm: { 7: 64 }, exr: 5, exw: 6, exn: 99,
-        acad: 65, ally: 100, lord: 100, trove: 100, saint: 32, glory: 50, honor: 90, jade: [2, 10], home: 99, hf2: [6, 8], bond: 3 },
+        acad: 65, ally: 100, lord: 100, trove: 100, saint: 32, glory: 50, honor: 90, vip: 20, jade: [2, 10], home: 99, hf2: [6, 8], bond: 3 },
     }[level];
     const S = this.empty(t), combat = t === 4 ? 1 : t, top = this.tiers(t)[0];
     S.n = P.n; S.lvl = level;
@@ -336,7 +398,7 @@ const SQ = {
     if (P.exr) this.charmHeroes(t).slice(0, P.exn).forEach(x => { S.charm.ex[x.id] = [P.exr, P.exw]; });
     this.homeHeroes(t).slice(0, P.home).forEach(h => { S.home[h.id] = this.formIdx(h.id, ...(P.hf2 || [5, 0])); });
     if (P.bond) this.D().bonds.forEach((b, i) => { S.bond[i] = Math.min(P.bond, b.lv.length); });
-    S.acad = P.acad; S.ally = P.ally; S.lord = P.lord; S.trove = P.trove;
+    S.acad = P.acad; S.ally = P.ally; S.lord = P.lord; S.trove = P.trove; S.vip = P.vip;
     S.saint.l = P.saint; S.glory.l = P.glory; S.honor.l = P.honor;
     return S;
   },
@@ -394,7 +456,17 @@ const SQ = {
       c.ref[i] = Math.min(max, lv + 5);
     }));
     put("hero", "Пробуждение +1 всем героям марша", c => { let ok = false; c.hero.forEach(h => { if (h && h.f < this.D().heroes[h.id].f.length - 1) { h.f++; ok = true; } }); return ok; });
-    put("abil", "Способности: следующая ступень", c => { let ok = false; c.hero.forEach(h => { if (h && (h.dep || 0) < 5 && this.heroLines(h.id).length) { h.dep = h.dep ? h.dep + 1 : 2; ok = true; } }); return ok; });
+    put("abil", "Способности: следующая ступень", c => {
+      let ok = false;
+      c.hero.forEach(h => {
+        if (!h || !this.heroLines(h.id).length) return;
+        if (h.nd) {   // свои узлы: первая ступень, которая даёт больше, чем уже изучено
+          const now = this.worth(this.abilityStats(h.id, 0, h.nd), S.t), d = [2, 3, 4, 5].find(x => this.worth(this.abilityStats(h.id, x), S.t) > now + 1);
+          if (d) { h.nd = this.nodesTo(h.id, d, h.nd); ok = true; }
+        } else if ((h.dep || 0) < 5) { h.dep = h.dep ? h.dep + 1 : 2; ok = true; }
+      });
+      return ok;
+    });
     put("beast", "Дух Зверя: +1★", c => { if (!c.beast || c.beast.s >= 11) return false; c.beast.s++; });
     put("beast", "Гены Духа: следующая ступень", c => { if (!c.beast || c.beast.s < 7 || (c.beast.g || 0) >= 4) return false; c.beast.g = (c.beast.g || 0) + 1; });
     const bestB = this.beastsFor(S.t)[0];
@@ -422,8 +494,10 @@ const SQ = {
     lvl("saint", "saint", 2, 32, "Церковь: навыки Святой +2 ур.");
     lvl("glory", "glory", 5, 50, "Престиж зданий +5 ур.");
     if (S.castle >= 36) lvl("honor", "honor", 5, 90, "Сияние зданий +5 ур.");
-    const ac = this.D().academy.find(x => x[0] > (S.acad || 0));
-    if (ac) put("acad", `Технологии Академии ${ac[0]}-го ур.`, c => { c.acad = ac[0]; });
+    const now = this.worth(this.acadStats(S), S.t);
+    const ac = this.D().academy.find(x => (S.tech ? this.worth(this.acadStats({ tech: this.techsTo(x[0], S.tech) }), S.t) > now + 5 : x[0] > (S.acad || 0)));
+    if (ac) put("acad", `Технологии Академии до ${ac[0]}-го ур.`, c => { c.acad = Math.max(c.acad, ac[0]); if (c.tech) c.tech = this.techsTo(ac[0], c.tech); });
+    put("jade", "Яшма: +1 уровень всей", c => { let ok = false; c.jade.forEach(x => { if (x[2] < 10) { x[2]++; ok = true; } }); return ok; });
     put("trove", "Наследие Предков: +5%", c => { if ((c.trove || 0) >= 100) return false; c.trove = Math.min(100, (c.trove || 0) + 5); });
     const nt = this.tiers(S.t)[0];
     if (S.tier < nt) put("army", `Войска Т${S.tier + 1}`, c => { c.tier++; });
@@ -433,8 +507,10 @@ const SQ = {
   advice(S, R) {
     const base = this.force(R).f;
     if (!base) return [];
-    return this.steps(S).map(x => ({ id: x.id, label: x.label, S: x.S, gain: (this.force(this.calc(x.S)).f / base - 1) * 100 }))
-      .filter(x => x.gain > 0.05).sort((a, b) => b.gain - a.gain);
+    return this.steps(S).map(x => {
+      const gain = (this.force(this.calc(x.S)).f / base - 1) * 100, P = gain > 0.05 ? this.price(S, x.S) : null;
+      return { id: x.id, label: x.label, S: x.S, gain, P, rate: P && P.pts && !P.open ? gain / (P.pts / 1e6) : 0 };   // прирост на 1 млн очков
+    }).filter(x => x.gain > 0.05).sort((a, b) => b.gain - a.gain);
   },
 
   // уровень отряда 0–100: логарифмическая шкала от голых войск Т1 до максимума этого рода

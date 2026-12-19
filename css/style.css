@@ -1657,6 +1657,28 @@ button.sq-h:hover, .sq-t:hover, button.sq-a:hover, .sq-r:hover, .sq-p:hover { bo
 .sq-r { grid-template-columns: 180px minmax(0, 1fr) 88px 42px; padding: 6px 10px; }
 .sq-r em { color: var(--gold); }
 .sq-r small { color: var(--muted); font-size: 12.5px; text-align: right; }
+/* «Монстры и лесенка» */
+.hu-u { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255, 255, 255, .03); text-align: center; min-width: 0; }
+.hu-u .gimg { width: 46px; height: 46px; object-fit: contain; } .hu-u b { font-size: 14px; } .hu-u small { font-size: 12px; color: var(--muted); }
+.hu-two { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 12px; } .hu-two .hu-u { flex: 0 1 118px; } .hu-two .fl { flex: 0 1 150px; margin: 0; }
+.hu-l { display: grid; gap: 5px; }
+.hu-r { display: grid; grid-template-columns: 34px 34px minmax(0, 1fr) 84px; align-items: center; gap: 10px; } .hu-r .gimg { width: 34px; height: 34px; object-fit: contain; }
+.hu-r em { font-style: normal; font-weight: 800; color: var(--gold); text-align: right; }
+.hu-t tbody tr { cursor: pointer; } .hu-t tr.sel td { color: var(--gold); font-weight: 800; }
+.hu-t .hu-ok { color: var(--ok); } .hu-t .hu-mid { color: var(--gold); } .hu-t .hu-bad { color: var(--muted); }
+#huMore { margin-top: 16px; } #huMore > * + * { margin-top: 12px; } #huMore > * + h2 { margin-top: 20px; }
+.hunt .sq-duel { margin: 0; }
+#huSq .sq-cells { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 480px) {
+  .hu-t th:nth-child(4), .hu-t td:nth-child(4) { display: none; }
+  .hu-t th, .hu-t td { padding-left: 6px; padding-right: 6px; white-space: normal; }
+  .hu-r { grid-template-columns: 30px 32px minmax(0, 1fr) 74px; gap: 8px; }
+  .hu-two .fl { flex: 1 1 100%; } .hu-two .hu-u { flex: 1 1 0; }
+}
+.sq-cost { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.sq-co { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.sq-co .gimg { width: 20px; height: 20px; object-fit: contain; } .sq-co .ic { width: 15px; height: 15px; color: var(--gold); }
+.sq-co.no { color: var(--faint); white-space: normal; } .sq-co.pt { margin-left: auto; color: var(--gold); }
 .sq-srch { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .sq-srch h2 { margin: 0; }
 .sq-srch select { width: auto; max-width: 55%; }

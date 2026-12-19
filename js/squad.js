@@ -10,6 +10,9 @@ const SQ_CLS = ["", "D", "C", "B", "A", "S"];
 const SQ_TGEN = { 0: "Юнитов", 1: "Пехоты", 2: "Наездников", 3: "Стрелков", 4: "Транспорта" };
 
 // «+1 532%»
+function sqNum(v) { return trim(Math.round(v * 10) / 10); }
+// «в 1,4 раза», «в 7 раз»
+function sqTimes(x) { const r = x < 10 ? Math.round(x * 10) / 10 : Math.round(x); return `${trim(r)} ${Number.isInteger(r) ? plural(r, "раз", "раза", "раз") : "раза"}`; }
 function sqPct(v, d = 0) { return (v > 0 ? "+" : "") + (Math.round(v * 10 ** d) / 10 ** d).toLocaleString("ru-RU") + "%"; }
 // бонусы источника словами: «Атака Пехоты +20%»
 function sqKey(k) {
@@ -65,13 +68,33 @@ const SQP = {
     b.addEventListener("click", e => this.click(e));
     b.addEventListener("change", e => this.change(e));
     this.draw();
+    if (SHARE.guest) this.open("guest");   // открыли ссылку на чужой отряд
   },
-  // первый заход: ступень «Старт» для рода войск с учётом «Моего города»
+  // первый заход: ступень «Старт» и всё, что уже указано в калькуляторах
   first() {
-    const S = SQ.preset(1, 3), c = typeof PLAN !== "undefined" ? PLAN.cityLevels() : {};
-    if (c[CASTLE]) S.castle = c[CASTLE];
-    if (c["407000"]) S.hall = c["407000"];
+    const S = SQ.preset(1, 3);
+    this.account(S).filter(x => x.val).forEach(x => x.put(S));
     return S;
+  },
+  /* что сайт уже знает об игроке: {n — источник, img, val — что подставится ("" — не указано), go — где указать, put — запись в отряд} */
+  account(S) {
+    const city = PLAN.city(), lv = PLAN.cityLevels(), D = SQ.D(), K = DATA.grow ? DATA.grow.refine.kinds : [], out = [];
+    const shine = D.honor.filter(([id]) => lv[id] >= 36).length;
+    out.push({ n: "Здания", img: gimg("bld", CASTLE) || icon("castle"), go: "build",
+      val: Object.keys(city).length ? `Дворец ${lvName(CASTLE, lv[CASTLE] || 1)}, Зал Войны ${lv["407000"] || 0} ур.${shine ? `, Сияние ${shine} ${plural(shine, "здания", "зданий", "зданий")}` : ""}` : "",
+      put: s => { s.castle = lv[CASTLE] || s.castle; s.hall = lv["407000"] || s.hall; SQE.act("honorCity", s); } });
+    const own = PLAN.techLevels(), tech = Object.fromEntries(Object.keys(D.techs).filter(id => own[id]).map(id => [id, own[id]])), tn = Object.keys(tech).length;
+    out.push({ n: "Исследования", img: gimg("bld", ACADEMY) || icon("flask"), go: "tech", val: Object.keys(PLAN.techLv()).length && tn ? `${tn} ${plural(tn, "боевая технология", "боевые технологии", "боевых технологий")}` : "",
+      put: s => { s.tech = tech; s.acad = lv[ACADEMY] || s.acad; } });
+    const rl = (store("refine") || {}).lv || {}, ref = K.map(k => (rl[k[0]] || [0])[0] || 0);
+    out.push({ n: "Мастерство", img: tImg("Магическая Руда") || icon("star"), go: "refine", val: ref.some(Boolean) ? K.map((k, i) => ref[i] && `${k[1].replace("Мастерство ", "").replace("Реликвий Святой", "Реликвий")} ${ref[i]}`).filter(Boolean).join(", ") : "",
+      put: s => { s.ref = s.ref.map((x, i) => ref[i] || x); } });
+    const by = (store("talent") || {}).by || {}, mine = S.hero.filter(h => h && Object.keys((by[h.id] || {}).cur || {}).length);
+    out.push({ n: "Способности героев марша", img: tImg("Очки Способностей") || icon("crown"), go: "talent", val: mine.length ? mine.map(h => DATA.heroes.find(x => x.id === h.id).n).join(", ") : "",
+      put: s => s.hero.forEach(h => { if (h && Object.keys((by[h.id] || {}).cur || {}).length) h.nd = Object.assign({}, by[h.id].cur); }) });
+    const vip = vipLv();
+    out.push({ n: "VIP", img: icon("crown"), go: "acc", val: vip ? `${vip} — ${sqList(D.vip[vip]) || "боевых бонусов ещё нет, они с 9-го"}` : "", put: s => { s.vip = vip; } });
+    return out;
   },
   save() { store("squad", this.S); },
   list() { return (store("squads") || []).filter(x => x && x.S); },
@@ -86,7 +109,9 @@ const SQP = {
         <label class="sq-f"><span>Войска</span><select data-sqp="tier">${sqOpts(SQ.tiers(S.t).map(t => [t, `Т${t} ${SQ.army(S.t, t).n}`]), S.tier)}</select></label>
         <label class="sq-f"><span>Заполнить готовым</span><select data-sqp="preset">${sqOpts([["", "выбрать…"], [1, "Старт"], [2, "Середина"], [3, "Сильный"], [4, "Максимум"], [0, "Пустой отряд"]], "")}</select></label>
         <label class="sq-f"><span>Мои отряды</span><select data-sqp="load">${sqOpts([["", this.list().length ? "открыть…" : "пока нет"], ...this.list().map((x, i) => [i, x.n])], "")}</select></label>
-        <div class="sq-act"><button type="button" class="btn s" data-sqa="save">${icon("down")}Сохранить</button>
+        <div class="sq-act"><button type="button" class="btn s" data-sqa="acc">${icon("castle")}Из моего аккаунта</button>
+          <button type="button" class="btn ghost s" data-sqa="save">${icon("down")}Сохранить</button>
+          <button type="button" class="btn ghost s" data-sqa="share">${icon("spark")}Поделиться</button>
           ${this.list().length ? `<button type="button" class="btn ghost s" data-sqa="mine">Управлять</button>` : ""}</div>
       </div>
       <div class="sq-cols"><div class="sq-board">${this.board(S, R)}</div><aside class="sq-res">${this.result(S, R)}</aside></div>
@@ -97,6 +122,7 @@ const SQP = {
           <li><b>Бонусы</b> — из таблиц игры: складываются «всем юнитам» и «своему роду», как в отчёте о бое.</li>
           <li><b>Формулы боя в данных игры нет</b>, её считает сервер. Сила здесь — оценка: удар × стойкость. Она честно сравнивает отряды между собой, но не предсказывает точные потери.</li>
           <li><b>Не учтены:</b> особые эффекты Духов (показаны списком), урон Тактического Манёвра, облики, рамки, титулы и Реликвии Святой — их проценты впишите в «Реликвии и прочее».</li>
+          <li><b>Цена шагов</b> — из таблиц игры. Для «выгоднее всего» материалы переведены в очки событий: Усилитель — 1 000, Редкий — 5 000, Точный — 10 000, опыт вещей — 10 за единицу, ускорения — 15 за минуту. Цен Пробуждения, Духов и Наследия в таблицах нет; у Яшмы и Даров другая шкала — их сравнивайте сами.</li>
           <li><b>Не сверено с экраном игры:</b> раскладка генов Духа — наша, самая выгодная по Атаке и Защите; Наследие, Технологии Альянса и Навыки Владыки — доля от максимума.</li>
           <li><b>Точнее всего</b> — вписать свои проценты из отчёта о бое: «Реликвии и прочее» → «Статы из отчёта».</li>
         </ul></details>`;
@@ -123,7 +149,7 @@ const SQP = {
     const heroes = S.hero.map((h, i) => {
       const H = h && DATA.heroes.find(x => x.id === h.id), f = h && D.heroes[h.id].f[h.f];
       return `<button type="button" class="sq-h${h ? ` fac-${FAC_N[H.fac] || 0}` : " off"}" data-sqo="hero${i}">
-        ${h ? `${sqFace(h.id)}${sqStar(f[0])}<b>${esc(H.n)}</b><small>+${f[1]}${h.dep ? ` · спос. ${h.dep}` : ""}</small>` : `<span class="sq-plus">+</span><b>Герой</b><small>выбрать</small>`}</button>`;
+        ${h ? `${sqFace(h.id)}${sqStar(f[0])}<b>${esc(H.n)}</b><small>+${f[1]}${h.nd ? " · спос. свои" : h.dep ? ` · спос. ${h.dep}` : ""}</small>` : `<span class="sq-plus">+</span><b>Герой</b><small>выбрать</small>`}</button>`;
     }).join("");
     const beast = (b, id, n) => {
       const B = b && SQ.beast(b.id);
@@ -135,7 +161,7 @@ const SQP = {
     const lvT = g => { const v = [g.l, ...Object.values(g.c)].filter(x => x != null); const a = Math.min(...v), b = Math.max(...v); return b ? (a === b ? `${b} ур.` : `${a}–${b} ур.`) : ""; };
     const refV = S.ref.filter(Boolean);
     const gemSt = SQ.groupStats(S, "gem" + own), gem2 = {}; others.forEach(x => SQ.add(gem2, SQ.groupStats(S, "gem" + x)));
-    const manN = Object.values(S.man || {}).filter(x => +x).length;
+    const manN = Object.values(S.man || {}).filter(x => +x).length, techN = Object.keys(S.tech || {}).length;
     const sec = (ic, n, body, cls) => `<section class="sq-sec"><h3>${icon(ic)}${n}</h3><div class="${cls}">${body}</div></section>`;
     return sec("crown", "Герои и Дух в марше", heroes + beast(S.beast, "beast", "Дух Зверя") + beast(S.help, "help", "Помощник"), "sq-heroes")
       + sec("helmet", "Войска", this.tile("army", sqTroopImg(S.t), `Т${S.tier} ${SQ.army(S.t, S.tier).n}`, `${fmt(R.rows[0].n)}${R.rows.length > 1 ? ` + ${R.rows.slice(1).map(r => `${fmtShort(r.n)} Т${r.tier}`).join(", ")}` : ""}`)
@@ -154,14 +180,14 @@ const SQP = {
         + this.tile("home", sqFace(506560), "Герои Развития", homeN ? `${homeN} ${plural(homeN, "герой", "героя", "героев")}` : "", this.part("home"))
         + this.tile("bond", icon("heal"), "Связи героев", bondN ? `${bondN} из ${D.bonds.length}` : "", this.part("bond")), "sq-tiles")
       + sec("castle", "Крепость и Владыка",
-        this.tile("acad", gimg("bld", 403000) || icon("flask"), "Академия", S.acad ? `изучено до ${S.acad} ур.` : "", this.part("acad"))
+        this.tile("acad", gimg("bld", 403000) || icon("flask"), "Академия", S.tech ? `${techN} ${plural(techN, "технология", "технологии", "технологий")}` : S.acad ? `изучено до ${S.acad} ур.` : "", this.part("acad"))
         + this.tile("trove", tImg("Маска Бездны") || icon("crown"), "Наследие Предков", S.trove ? `${S.trove}%` : "", this.part("trove"))
         + this.tile("glory", tImg("Знак Престижа") || icon("star"), "Престиж", lvT(S.glory), this.part("glory"))
         + this.tile("honor", tImg("Энергилит") || icon("spark"), "Сияние зданий", lvT(S.honor), this.part("honor"))
         + this.tile("saint", tImg("Церковь и Святая") || icon("heal"), "Церковь", lvT(S.saint), this.part("saint"))
         + this.tile("ally", tImg("Подарок Альянса") || icon("banner"), "Технологии Альянса", S.ally ? `${S.ally}%` : "", this.part("ally"))
         + this.tile("lord", tImg("Опыт Владыки") || icon("crown"), "Навыки Владыки", S.lord ? `${S.lord}%` : "", this.part("lord"))
-        + this.tile("man", tImg("Древний Дворец") || icon("info"), "Реликвии и прочее", S.fix && S.fix.on ? "статы из отчёта" : manN || S.office ? "указано" : "", SQ.add(Object.assign({}, this.part("man") || {}), this.part("office") || {})), "sq-tiles");
+        + this.tile("man", tImg("Древний Дворец") || icon("info"), "Реликвии и прочее", S.fix && S.fix.on ? "статы из отчёта" : [S.vip ? `VIP ${S.vip}` : "", manN || S.office ? "указано" : ""].filter(Boolean).join(" · "), ["man", "office", "vip"].reduce((a, k) => SQ.add(a, this.part(k) || {}), {})), "sq-tiles");
   },
 
   // роль рода войск и куда ушла прокачка: в урон или в стойкость
@@ -239,7 +265,7 @@ const SQP = {
     const a = R.rows[0], b = F.rows[0], share = Math.max(6, Math.min(94, d.k * d.k / (1 + d.k * d.k) * 100));
     const cmp = [["Марш", R.total, F.total, fmtShort], ["Атака", a.p.a, b.p.a, v => sqPct(v)], ["Защита", a.p.d, b.p.d, v => sqPct(v)], ["ОЗ", a.p.h, b.p.h, v => sqPct(v)],
       ["Урон", a.p.m, b.p.m, v => sqPct(v)], ["Снижение урона", a.p.r, b.p.r, v => sqPct(v)], ["Войска", a.tier, b.tier, v => "Т" + v]];
-    const x = d.k < 1 ? 1 / d.k : d.k, times = `${x < 10 ? trim(Math.round(x * 10) / 10) : fmt(Math.round(x))} ${x < 10 ? "раза" : plural(Math.round(x), "раз", "раза", "раз")}`;
+    const x = d.k < 1 ? 1 / d.k : d.k, times = sqTimes(x);
     const need = x < 1.05 ? "Силы почти равны: решат герои, Духи и удача." : d.k < 1 ? `Соперник сильнее в ${times}.` : `Вы сильнее в ${times}.`;
     return `<section class="card"><h2>${icon("scales")}Проверить на сопернике</h2>
       <div class="sq-fr"><label class="sq-f"><span>Соперник</span><select data-sqp="foe">${sqOpts(this.foes(), this.foe)}</select></label>
@@ -283,16 +309,24 @@ const SQP = {
     ];
     return `<section class="card"><h2>${icon("star")}На что способен</h2>
       <div class="sq-sc">${rows.map(([k, img, n, tip]) => { const p = pct(k); return `<div class="sq-s"><span class="sq-si">${img}</span><b>${n}</b><span class="sq-sb"><i class="${p > (byTroop ? 92 : 72) ? "ok" : p > (byTroop ? 75 : 50) ? "mid" : "bad"}" style="width:${p.toFixed(0)}%"></i></span><small>${tip}</small></div>`; }).join("")}</div>
+      ${byTroop ? "" : `<div class="sq-act"><button type="button" class="btn ghost s" data-sqa="hunt">${tImg("Квилла", "ch") || icon("moon")}Каких монстров потянет</button><button type="button" class="btn ghost s" data-sqa="ladder">${tImg("Осада «Адского Пламени»", "ch") || icon("fuel")}Лесенка на Пламя</button></div>`}
       <p class="hint">${byTroop ? "Полоса — сравнение с лучшим для этого дела родом войск на той же прокачке." : "Полоса — насколько отряд близок к лучшему возможному для этого дела."}</p></section>`;
   },
 
   adviceCard(S, R) {
-    const A = (this.adv = SQ.advice(S, R).slice(0, 8)), top = A.length ? A[0].gain : 1;
-    return `<section class="card"><h2>${icon("arrow")}Что усилит больше всего</h2>
+    const rate = store("squadSort") === "rate", all = SQ.advice(S, R), val = x => (x.P.free ? Infinity : x.rate);
+    const A = (this.adv = (rate ? all.filter(val).sort((a, b) => val(b) - val(a)) : all).slice(0, 8));
+    const key = x => (rate ? Math.min(val(x), 1e9) : x.gain), top = A.length ? Math.max(...A.filter(x => !x.P.free || !rate).map(key), 1e-9) : 1;
+    const none = rate ? all.filter(x => !val(x)).slice(0, 4).map(x => `${x.label} (+${sqNum(x.gain)}%)`) : [];
+    return `<section class="card"><div class="sq-srch"><h2>${icon("arrow")}Что усилит</h2>
+        <select data-sqp="sort" aria-label="Порядок советов">${sqOpts([["gain", "сильнее всего"], ["rate", "выгоднее всего"]], rate ? "rate" : "gain")}</select></div>
       ${A.length ? `<div class="sq-adv">${A.map((x, i) => `<button type="button" class="sq-a" data-sqadv="${i}" title="Применить к отряду"><b>${esc(x.label)}</b>
-        <span class="sq-sb"><i class="ok" style="width:${Math.max(4, x.gain / top * 100).toFixed(0)}%"></i></span><em>+${trim(Math.round(x.gain * 10) / 10)}%</em></button>`).join("")}</div>
-      <p class="hint">Прирост силы отряда за один шаг, без учёта цены. Нажмите — шаг применится.</p>`
-    : `<p class="hint">Всё на максимуме — усиливать нечего.</p>`}</section>`;
+        <span class="sq-sb"><i class="ok" style="width:${Math.max(4, Math.min(1, key(x) / top) * 100).toFixed(0)}%"></i></span><em>+${sqNum(x.gain)}%</em>
+        <span class="sq-cost">${SQ.priceHtml(x.P)}${x.rate ? `<span class="sq-co pt" title="Цена в очках событий">${x.P.miss.length ? "от " : ""}${fmtShort(x.P.pts)} очков</span>` : ""}</span></button>`).join("")}</div>
+      <p class="hint">${rate ? "Выгода — прирост силы на одно потраченное очко. Материалы разные, поэтому меряем их очками, которые игра даёт за них в событиях."
+        : "Прирост силы отряда за один шаг и его цена."} Время — без бонусов скорости. Нажмите — шаг применится.</p>
+      ${none.length ? `<p class="hint">Цены в очках нет: ${esc(none.join("; "))}.</p>` : ""}`
+    : `<p class="hint">${rate && all.length ? "Для оставшихся шагов цены в таблицах нет — смотрите «сильнее всего»." : "Всё на максимуме — усиливать нечего."}</p>`}</section>`;
   },
 
   sources(R) {
@@ -300,7 +334,7 @@ const SQP = {
     const rows = R.parts.map(([id, n, st]) => [id, n, k === "M" ? st.M || 0 : (st[k + 0] || 0) + (st[k + t] || 0)]).filter(x => x[2] > 0).sort((a, b) => b[2] - a[2]);
     if (k === "M") { rows.push(["castle", "Сумеречный Дворец", SQ.D().march[this.S.castle - 1]]); rows.sort((a, b) => b[2] - a[2]); }
     const sum = rows.reduce((s, x) => s + x[2], 0) || 1, top = rows.length ? rows[0][2] : 1;
-    const open = { gem: "gem", abil: "hero0", hero: "hero0", office: "man" };
+    const open = { gem: "gem", abil: "hero0", hero: "hero0", office: "man", vip: "man" };
     return `<section class="card"><div class="sq-srch"><h2>${icon("info")}Откуда статы</h2>
         <select data-sqp="stat">${sqOpts(Object.entries(SQ_STAT), k)}</select></div>
       <div class="sq-src">${rows.map(([id, n, v]) => `<button type="button" class="sq-r" data-sqo="${open[id] || id}"><b>${esc(n)}</b><span class="sq-sb"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span>
@@ -313,18 +347,27 @@ const SQP = {
     if (o) return this.open(o.dataset.sqo);
     if (v) return this.set(this.adv[+v.dataset.sqadv].S);
     if (!a) return;
-    const l = this.list();
     if (a.dataset.sqa === "save") {
       const n = prompt("Название отряда:", this.S.n && !SQ_LV.includes(this.S.n) ? this.S.n : `${SQ_T[this.S.t]} Т${this.S.tier}`);
       if (!n || !n.trim()) return;
-      const name = n.trim().slice(0, 40), i = l.findIndex(x => x.n === name);
+      const name = n.trim().slice(0, 40);
       this.S.n = name;
-      const rec = { n: name, S: JSON.parse(JSON.stringify(this.S)) };
-      if (i >= 0) l[i] = rec; else l.push(rec);
-      store("squads", l.slice(-20));
+      this.keep(name, this.S);
       this.save(); this.draw();
-      if (typeof SHARE !== "undefined") SHARE.toast(`Отряд «${name}» сохранён`);
+      SHARE.toast(`Отряд «${name}» сохранён`);
     } else if (a.dataset.sqa === "mine") this.open("mine");
+    else if (a.dataset.sqa === "acc") this.open("acc");
+    else if (a.dataset.sqa === "hunt" || a.dataset.sqa === "ladder") searchCalc("hunt", { hunt: { kind: a.dataset.sqa === "hunt" ? "quill" : "fire", who: "" } });
+    else if (a.dataset.sqa === "share") SHARE.squad(this.S);
+  },
+  // записать отряд в «Мои отряды» (одно имя — одна запись); возвращает его номер в списке
+  keep(name, S) {
+    let l = this.list();
+    const i = l.findIndex(x => x.n === name), rec = { n: name, S: JSON.parse(JSON.stringify(S)) };
+    if (i >= 0) l[i] = rec; else l.push(rec);
+    l = l.slice(-20);
+    store("squads", l);
+    return l.findIndex(x => x.n === name);
   },
   change(e) {
     const k = e.target.dataset.sqp, v = e.target.value;
@@ -334,6 +377,7 @@ const SQP = {
     if (k === "tier") { S.tier = +v; return this.edited(); }
     if (k === "preset" && v !== "") return this.set(+v ? SQ.preset(+v, S.t) : SQ.empty(S.t));
     if (k === "load" && v !== "") return this.set(JSON.parse(JSON.stringify(this.list()[+v].S)));
+    if (k === "sort") store("squadSort", v);
     if (k === "stat") this.stat = v;
     if (k === "foe") this.foe = v;
     if (k === "where") this.where = v;

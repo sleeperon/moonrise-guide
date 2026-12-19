@@ -49,11 +49,11 @@ const SQE = {
     let head = "";
     if (h) {
       const H = DATA.heroes.find(x => x.id === h.id), lines = SQ.heroLines(h.id);
-      const st = SQ.add(SQ.add({}, SQ.heroStats(h.id, h.f, false)), SQ.abilityStats(h.id, h.dep));
+      const st = SQ.add(SQ.add({}, SQ.heroStats(h.id, h.f, false)), SQ.abilityStats(h.id, h.dep, h.nd));
       const man = (SQ.D().heroes[h.id].man || [])[h.f];
       head = `<div class="sq-cur fac-${FAC_N[H.fac] || 0}">${sqFace(h.id, "big")}<div><b>${esc(H.n)}</b><small>${esc(H.cls)} · ${esc(H.fac)}</small>
           <div class="sq-form">${this.f("Звёзды и Пробуждение", `<select data-e="hero.${i}.f">${this.formOpts(h.id, h.f)}</select>`)}
-          ${lines.length ? this.f("Способности", this.sel(`hero.${i}.dep`, [[0, "не изучены"], [2, "узлы до +2"], [3, "узлы до +3"], [4, "узлы до +4"], [5, "всё дерево"]], h.dep || 0),
+          ${lines.length ? this.f("Способности", this.sel(`hero.${i}.dep`, [...(h.nd ? [[1, "мои, из калькулятора"]] : []), [0, "не изучены"], [2, "узлы до +2"], [3, "узлы до +3"], [4, "узлы до +4"], [5, "всё дерево"]], h.nd ? 1 : h.dep || 0),
             lines.map(l => (SQ.D().lines[l] || {}).n).filter(Boolean).join(", ")) : ""}</div>
           ${this.adds(st, t)}${man ? `<p class="hint">Тактический Манёвр — ${fmt(man)}% урона.</p>` : ""}
           <div class="sq-act"><button type="button" class="btn ghost s" data-ea="heroAll:${i}">Такое же Пробуждение всем</button><button type="button" class="btn ghost s" data-ea="heroDel:${i}">Убрать</button></div></div></div>`;
@@ -201,11 +201,14 @@ const SQE = {
   /* ---------- крепость ---------- */
   acad(S) {
     const A = SQ.D().academy;
-    return { t: "Академия", ic: "flask", h: `<div class="sq-form">${this.f("Изучены все боевые технологии", this.sel("acad", [[0, "нет"], ...A.map(x => [x[0], `доступные на ${x[0]} ур.`])], S.acad))}</div>
+    const n = Object.keys(S.tech || {}).length, own = !S.tech && Object.keys(PLAN.techLv()).length;
+    return { t: "Академия", ic: "flask", h: `${S.tech ? `<p class="sq-tip">${icon("bulb")}<span>Посчитано точно по вашим исследованиям: ${n} ${plural(n, "боевая технология", "боевые технологии", "боевых технологий")}. Выберете ступень ниже — расчёт пойдёт по ней.</span></p>`
+      : own ? `<div class="sq-act"><button type="button" class="btn s" data-ea="techMine">${icon("flask")}Взять мои исследования</button></div>` : ""}
+      <div class="sq-form">${this.f("Изучены все боевые технологии", this.sel("acad", [...(S.tech ? [["", "мои исследования"]] : []), [0, "нет"], ...A.map(x => [x[0], `доступные на ${x[0]} ур.`])], S.tech ? "" : S.acad))}</div>
       ${this.adds(SQ.acadStats(S), S.t)}
       <div class="tbl-wrap"><table><thead><tr><th class="l">Академия</th><th>Атака</th><th>Защита</th><th>ОЗ</th><th>Урон</th><th>Марш</th></tr></thead><tbody>${A.filter(x => x[0] >= 25).map(([l, st]) => {
         const v = k => (st[k + 0] || 0) + (st[k + S.t] || 0);
-        return `<tr class="${l === S.acad ? "sel" : ""}"><td class="l">${l} ур.</td><td>${sqPct(v("a"))}</td><td>${sqPct(v("d"))}</td><td>${sqPct(v("h"))}</td><td>${sqPct(v("m"))}</td><td>+${fmtShort(st.M || 0)}</td></tr>`; }).join("")}</tbody></table></div>` };
+        return `<tr class="${l === S.acad && !S.tech ? "sel" : ""}"><td class="l">${l} ур.</td><td>${sqPct(v("a"))}</td><td>${sqPct(v("d"))}</td><td>${sqPct(v("h"))}</td><td>${sqPct(v("m"))}</td><td>+${fmtShort(st.M || 0)}</td></tr>`; }).join("")}</tbody></table></div>` };
   },
   pct(S, key, t, hint) {
     return { t, ic: "star", h: `<div class="sq-form">${this.f("Изучено от максимума", this.sel(key, sqRange(0, 100, v => (v ? v + "%" : "нет"), 5), S[key] || 0))}</div>
@@ -244,11 +247,32 @@ const SQE = {
     const m = S.man, fx = S.fix, p = SQP.R.rows[0].p;
     return { t: "Реликвии и прочее", ic: "info", h: `<p class="hint">Реликвии Святой, облики, рамки, титулы, временные баффы: сложите их проценты и впишите.</p>
       <div class="sq-form">${[["a", "Атака юнитов, %"], ["d", "Защита юнитов, %"], ["h", "ОЗ юнитов, %"], ["m", "Урон, %"], ["r", "Снижение урона, %"], ["M", "Марш, юнитов"], ["R", "Рейд, юнитов"]].map(([k, n]) => this.f(n, this.num("man." + k, m[k]))).join("")}
+        ${this.f("VIP", this.sel("vip", sqRange(0, SQ.D().vip.length - 1, v => (v ? "VIP " + v : "нет")), S.vip || 0), "боевые бонусы с 9-го")}
         ${this.f("Должность", this.sel("office", [[0, "нет"], ...SQ.D().office.map((o, i) => [i + 1, o[0]])], S.office || 0))}</div>
       <h4>Статы из отчёта о бое</h4>
       <div class="sq-form">${this.f("Откуда брать статы", this.sel("fix.on", [[0, "считать по настройкам"], [1, "мои цифры из отчёта"]], fx.on ? 1 : 0))}
         ${fx.on ? [["a", "Атака"], ["d", "Защита"], ["h", "ОЗ"], ["m", "Урон"], ["r", "Снижение урона"]].map(([k, n]) => this.f(`${n}, %`, this.num("fix." + k, fx[k], Math.round(p[k])))).join("") : ""}</div>
       ${fx.on ? `<p class="hint">Впишите сумму «юнитов» и «${SQ_T[S.t].toLowerCase()}». Пустые поля считаются по настройкам. Размер марша — в окне «Войска».</p>` : ""}` };
+  },
+  /* ---------- из «Моего аккаунта» и по ссылке ---------- */
+  acc(S) {
+    const A = SQP.account(S), ok = A.filter(x => x.val).length;
+    return { t: "Из моего аккаунта", ic: "castle", h: `<div class="sq-act">${ok ? `<button type="button" class="btn s" data-ea="accPut">${icon("down")}Подставить в отряд</button>` : `<p class="hint">В калькуляторах пока ничего не указано. Начните со зданий и исследований.</p>`}</div>
+      <div class="sq-cells">${A.map(x => `<div class="sq-c${x.val ? " own" : ""}">${x.img}<span><b>${x.n}</b><small>${x.val ? esc(x.val) : "не указано"}</small></span>
+        <div class="sq-ctl"><button type="button" class="btn ghost s" data-ea="go:${x.go}">${x.val ? "Изменить" : "Указать"}</button></div></div>`).join("")}</div>
+      <p class="hint">Герои, Дух, вещи и обереги сайт не знает — их выберите плитками на странице. Остальное в отряде не изменится.</p>` };
+  },
+  guest(S) {
+    const G = SHARE.guest;
+    if (!G) return { t: "Отряд по ссылке", ic: "banner", h: `<p class="hint">Ссылка уже разобрана.</p>` };
+    const R = SQ.calc(G), p = R.rows[0].p, L = SQ.level(R), k = SQ.duel(SQ.calc(S), R).k, x = k < 1 ? 1 / k : k;
+    const times = sqTimes(x);
+    return { t: "Отряд по ссылке", ic: "banner", h: `<div class="sq-cur">${sqTroopImg(G.t, "big")}<div><b>${esc(G.n)}</b><small>${SQ_T[G.t]} Т${G.tier} · марш ${fmt(R.total)} · развитие ${Math.round(L.pct)} из 100</small>
+        <div class="cmp-faces">${G.hero.filter(Boolean).map(h => `<span class="cmp-face">${sqFace(h.id)}</span>`).join("")}${G.beast ? `<span class="cmp-face">${sqBeastImg(SQ.beast(G.beast.id).n)}</span>` : ""}</div>
+        <p class="sq-gain">${icon("swords")}<span>Атака ${sqPct(p.a)}, Защита ${sqPct(p.d)}, ОЗ ${sqPct(p.h)}</span></p>
+        <p class="hint">${x < 1.05 ? "По силе равен вашему отряду." : k < 1 ? `Сильнее вашего в ${times}.` : `Слабее вашего в ${times}.`}</p></div></div>
+      <div class="sq-act"><button type="button" class="btn s" data-ea="guestVs">${icon("scales")}Сравнить с моим</button><button type="button" class="btn ghost s" data-ea="guestOpen">Открыть у себя</button></div>
+      <p class="hint">«Сравнить» добавит его в «Мои отряды» и поставит соперником. «Открыть» заменит отряд на странице, ваш сохранится под именем «Мой прежний отряд».</p>` };
   },
   mine() {
     const l = SQP.list();
@@ -271,7 +295,7 @@ const SQE = {
     } else if (a === "heroDel") S.hero[+x] = null;
     else if (a === "heroAll") {
       const h = S.hero[+x], f = hero(h.id).f[h.f];
-      S.hero.forEach(k => { if (k) { k.f = SQ.formIdx(k.id, ...f); k.dep = h.dep || 0; } });
+      S.hero.forEach(k => { if (k) { k.f = SQ.formIdx(k.id, ...f); if (!h.nd) { k.dep = h.dep || 0; delete k.nd; } } });
     } else if (a === "beastSet") {
       const id = +y, o = x === "help" ? "beast" : "help";
       if (S[o] && S[o].id === id) S[o] = S[x] ? { ...S[o], id: S[x].id } : null;
@@ -292,7 +316,33 @@ const SQE = {
       S.honor = { l: 0, c: {} };
       SQ.D().honor.forEach(([id]) => { if (c[id] >= 36) S.honor.c[id] = c[id]; });
       if (c[CASTLE]) S.castle = c[CASTLE];
+    } else if (a === "techMine") SQP.account(S).find(r => r.go === "tech").put(S);
+  },
+  // действия, которые закрывают окно; true — сделано
+  leave(what) {
+    const [a, x] = what.split(":"), P = SQP;
+    if (a === "go") { P.close(); if (x === "acc") accOpen(); else searchCalc(x); return true; }
+    if (a === "accPut") {
+      const A = P.account(P.S).filter(r => r.val);
+      A.forEach(r => r.put(P.S));
+      P.close(); P.edited();
+      SHARE.toast(`Подставлено: ${A.map(r => r.n === "VIP" ? "VIP" : r.n.toLowerCase()).join(", ")}`);
+      return true;
     }
+    if (a !== "guestVs" && a !== "guestOpen") return false;
+    const G = SHARE.guest;
+    SHARE.guest = null;
+    P.close();
+    if (!G) return true;
+    if (a === "guestOpen") { P.keep("Мой прежний отряд", P.S); P.set(G); return true; }
+    let n = G.n;
+    if (P.list().some(r => r.n === n) || n === P.S.n) n = `${n.slice(0, 30)} (ссылка)`;
+    P.foe = `s${P.keep(n, G)}`;
+    store("squadFoe", { foe: P.foe, where: P.where });
+    P.draw();
+    const c = $(".sq-duel");
+    if (c) c.closest(".card").scrollIntoView({ behavior: "smooth", block: "center" });
+    return true;
   },
   // запись значения по пути «eq.gear.c.2.s»
   put(S, path, v) {
@@ -309,6 +359,8 @@ const SQE = {
       if (k.length === 3) delete S.eq[k[1]].c;                                                        // «всем сразу» сбрасывает отдельные ячейки
     }
     if (last === "l" && ["glory", "honor", "saint"].includes(k[0])) S[k[0]].c = {};
+    if (/^hero\.\d\.dep$/.test(path) && v !== 1) delete S.hero[k[1]].nd;
+    if (path === "acad") { if (v === "") S.acad = 0; else delete S.tech; }
     if (path === "beast.s" && v < 7) { S.beast.lv = 0; S.beast.g = 0; }
     if (/^rows\.\d+\.t$/.test(path)) { const r = S.rows[k[1]]; if (!SQ.army(r.t, r.tier)) r.tier = SQ.tiers(r.t)[0]; }
     if (path === "fix.on") S.fix.on = !!v;
@@ -340,6 +392,7 @@ Object.assign(SQP, {
           this.draw();
           return this.drawEd();
         }
+        if (SQE.leave(w)) return;
         SQE.act(w, this.S);
         this.edited(); this.drawEd();
       });
@@ -394,7 +447,7 @@ Object.assign(SQP, {
     const w = m ? SQE.hero(this.S, +m[1]) : SQE[id](this.S);
     $("#sqEdIc").innerHTML = icon(w.ic);
     $("#sqEdT").textContent = w.t;
-    $("#sqEdV").innerHTML = `<span title="Атака всего отряда">${icon("swords")}${sqPct(this.R.rows[0].p.a)}</span><span title="Развитие отряда, из 100">${icon("star")}${Math.round(SQ.level(this.R).pct)}</span>`;
+    $("#sqEdV").innerHTML = id === "guest" ? "" : `<span title="Атака всего отряда">${icon("swords")}${sqPct(this.R.rows[0].p.a)}</span><span title="Развитие отряда, из 100">${icon("star")}${Math.round(SQ.level(this.R).pct)}</span>`;
     B.innerHTML = w.h;
     B.dataset.id = id;
     if (!same) return;
