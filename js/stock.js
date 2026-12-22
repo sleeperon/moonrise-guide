@@ -4,7 +4,7 @@
    видов вещей не пересекаются, поэтому этого хватает. Настройки — gaider.stock ({id предмета: шт.}). */
 "use strict";
 
-CALC_TABS.push(["stock", "Потратить запас", "scales", "Куда вложить то, что накопили", undefined, "Сундук с Материалами"]);
+CALC_TABS.push(["stock", "Потратить запас", "scales", "Куда вложить материалы, чтобы стать сильнее", undefined, "Сундук с Материалами"]);
 
 const STOCK_KIND = { 1: "Снаряжение", 4: "Самоцветы", 5: "Ультрасамоцветы", 10: "Кристаллы", 14: "Руны" };
 const STOCK_UP = { 1: 1, 4: 2, 5: 3, 10: 4, 14: 5 };                             // последняя цифра Усилителей вида: 31240x, 31260x, 31270x
@@ -250,7 +250,7 @@ function stockView(body) {
     { id: "abil", n: "Способности", img: tImg("Очки Способностей") || icon("crown"), ids: [STOCK_PTS, ...colors.map(c => STOCK_PTS + c)], html: item(STOCK_PTS) + colors.map(c => item(STOCK_PTS + c, "элит.")).join("") },
     { id: "saint", n: "Церковь", img: tImg("Церковь и Святая") || icon("heal"), ids: ["g"], html: cell("g", tImg("Дары Войны") || icon("heal"), "Дары Войны") },
     { id: "acad", n: "Исследования", img: gimg("bld", ACADEMY) || icon("flask"), ids: ["t"], html: cell("t", tImg("Ускорение") || icon("hourglass"), "Ускорения, дней", "дней"),
-      note: S.tech ? "" : "Сайт не знает ваших исследований. Укажите их в калькуляторе и подставьте в «Отряд»." },
+      note: S.tech ? "" : "Сайт не знает ваших исследований. Укажите их в расчёте «Исследования» и подставьте в «Отряд»." },
   ];
   const filled = s => s.ids.filter(x => +st[x] > 0).length;
   const first = !sect.some(filled);

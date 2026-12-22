@@ -107,6 +107,10 @@ const BONUS_PROTO = {
     return parts.join(" и ");
   },
 
+  short(c) {
+    return [c.speed && `скорость +${c.speed}%`, this.hasCost(c) && "цена со скидкой", c.help > 0 && "помощь альянса"].filter(Boolean).join(" · ") || "не указаны";
+  },
+
   /* ---------- панель настроек ---------- */
   rowIcon(r, g) {
     return (r.ic && gimg("bonus", r.ic, "bi-img")) || (r.tech && gimg("tech", r.tech, "bi-img"))

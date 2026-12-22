@@ -5,7 +5,7 @@
    Настройки — gaider.hunt. */
 "use strict";
 
-CALC_TABS.push(["hunt", "Монстры и лесенка", "moon", "Кого потянет отряд, тиры в марше", undefined, "Квилла"]);
+CALC_TABS.push(["hunt", "Квиллы и Падшие", "moon", "Кого потянет ваш отряд", undefined, "Квилла"]);
 
 const HUNT_WIN = 1.12;            // с такого перевеса сил считаем, что отряд справится
 const HUNT_KIND = { quill: "Квиллы, рейд", fallen: "Падшие, марш", fire: "Осада Адского Пламени" };

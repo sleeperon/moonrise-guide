@@ -115,7 +115,8 @@ const SQP = {
           ${this.list().length ? `<button type="button" class="btn ghost s" data-sqa="mine">Управлять</button>` : ""}</div>
       </div>
       <div class="sq-cols"><div class="sq-board">${this.board(S, R)}</div><aside class="sq-res">${this.result(S, R)}</aside></div>
-      <div class="sq-grid"><div class="sq-col">${this.versus(R)}${this.scenarios(R)}</div><div class="sq-col">${this.duelCard(R)}${this.adviceCard(S, R)}</div></div>
+      <div class="sq-grid"><div class="sq-col">${this.versus(R)}${this.scenarios(R)}</div><div class="sq-col">${this.adviceCard(S, R)}</div></div>
+      ${this.duelCard(R)}
       ${this.sources(R)}
       <details class="card more sq-how"><summary>Как считаем и чего не знаем</summary>
         <ul>
@@ -221,7 +222,7 @@ const SQP = {
         ${stat("Увезёт", fmtShort(load), "ресурсов", "", "wheel", "c-food")}
       </div>
       <details class="more"><summary>Обучить и вылечить такой марш</summary>${costChips(cost)}
-        <p class="hint">Обучение без бонусов — ${fmtHuman(time)}, лечение всех — ${fmtHuman(heal)}. Со своей скоростью — во вкладке «Войска» калькулятора.</p></details>
+        <p class="hint">Обучение без бонусов — ${fmtHuman(time)}, лечение всех — ${fmtHuman(heal)}. Со своей скоростью — в расчётах «Обучение войск» и «Лечение».</p></details>
       ${r.t === 4 ? `<details class="more" open><summary>Скорость сбора</summary>${[1, 2, 3, 4].map(i => `<span class="chip">${RES_SQ[i]} ${sqPct((T.S || 0) + (T["S" + i] || 0))}</span>`).join(" ")}</details>` : ""}
       ${eff.length ? `<details class="more" open><summary>Особые эффекты Духов</summary><ul class="sq-eff">${eff.map(([n, d, v]) => `<li><b>${esc(n)}</b> ${esc(d)} — ${trim(v)}%</li>`).join("")}</ul></details>` : ""}
     </div>`;
@@ -262,6 +263,11 @@ const SQP = {
     m = /^p(\d)-(\d)$/.exec(this.foe) || [0, 2, 1];
     return SQ.preset(+m[1], +m[2]);
   },
+  // блок свёрнут; открытые помнит до ухода со страницы, потому что страница перерисовывается целиком
+  fold(k, title, note, body) {
+    return `<details class="card fold" ontoggle="SQP.opened.${k}=this.open" ${this.opened[k] ? "open" : ""}><summary><b>${title}</b><small>${note}</small></summary><div>${body}</div></details>`;
+  },
+  opened: {},
   duelCard(R) {
     const F = SQ.calc(this.foeState()), d = SQ.duel(R, F, this.where), [cls, txt] = this.verdict(d.k);
     const a = R.rows[0], b = F.rows[0], share = Math.max(6, Math.min(94, d.k * d.k / (1 + d.k * d.k) * 100));
@@ -269,13 +275,13 @@ const SQP = {
       ["Урон", a.p.m, b.p.m, v => sqPct(v)], ["Снижение урона", a.p.r, b.p.r, v => sqPct(v)], ["Войска", a.tier, b.tier, v => "Т" + v]];
     const x = d.k < 1 ? 1 / d.k : d.k, times = sqTimes(x);
     const need = x < 1.05 ? "Силы почти равны: решат герои, Духи и удача." : d.k < 1 ? `Соперник сильнее в ${times}.` : `Вы сильнее в ${times}.`;
-    return `<section class="card"><h2>${icon("scales")}Проверить на сопернике</h2>
+    return this.fold("duel", "Проверить на сопернике", "хватит ли сил против его войск", `
       <div class="sq-fr"><label class="sq-f"><span>Соперник</span><select data-sqp="foe">${sqOpts(this.foes(), this.foe)}</select></label>
         <label class="sq-f"><span>Где бой</span><select data-sqp="where">${sqOpts([["", "в поле"], ["c", "я атакую крепость"], ["g", "я обороняю крепость"]], this.where)}</select></label></div>
       <div class="sq-duel ${cls}"><div class="sq-dh"><span>${sqTroopImg(a.t)}Вы</span><b>${txt}</b><span>Соперник${sqTroopImg(b.t)}</span></div>
         <div class="sq-db"><i style="width:${share.toFixed(0)}%"></i></div>
         <p>${need}${d.k >= 1.12 ? ` ${d.left > .85 ? "Потери будут небольшими." : d.left > .6 ? "Потеряете часть марша." : "Победа дорогой ценой."}` : ""}</p></div>
-      <table class="sq-cmp"><tbody>${cmp.map(([n, x, y, f]) => `<tr><td class="${x > y * 1.02 ? "best" : ""}">${f(x)}</td><th>${n}</th><td class="${y > x * 1.02 ? "best" : ""}">${f(y)}</td></tr>`).join("")}</tbody></table></section>`;
+      <table class="sq-cmp"><tbody>${cmp.map(([n, x, y, f]) => `<tr><td class="${x > y * 1.02 ? "best" : ""}">${f(x)}</td><th>${n}</th><td class="${y > x * 1.02 ? "best" : ""}">${f(y)}</td></tr>`).join("")}</tbody></table>`);
   },
 
   // занятия отряда: [иконка, название, оценка отряда, совет]
@@ -338,10 +344,10 @@ const SQP = {
     if (k === "M") { rows.push(["castle", "Сумеречный Дворец", SQ.D().march[this.S.castle - 1]]); rows.sort((a, b) => b[2] - a[2]); }
     const sum = rows.reduce((s, x) => s + x[2], 0) || 1, top = rows.length ? rows[0][2] : 1;
     const open = { gem: "gem", abil: "hero0", hero: "hero0", office: "man", vip: "man" };
-    return `<section class="card"><div class="sq-srch"><h2>${icon("info")}Откуда статы</h2>
-        <select data-sqp="stat">${sqOpts(Object.entries(SQ_STAT), k)}</select></div>
+    return this.fold("src", "Откуда статы", "что сколько даёт", `<div class="sq-srch">
+        <select data-sqp="stat" aria-label="Какой бонус показать">${sqOpts(Object.entries(SQ_STAT), k)}</select></div>
       <div class="sq-src">${rows.map(([id, n, v]) => `<button type="button" class="sq-r" data-sqo="${open[id] || id}"><b>${esc(n)}</b><span class="sq-sb"><i style="width:${(v / top * 100).toFixed(1)}%"></i></span>
-        <em>${k === "M" ? fmt(v) : sqPct(v)}</em><small>${Math.round(v / sum * 100)}%</small></button>`).join("") || `<p class="hint">Пока ничего не даёт этого бонуса.</p>`}</div></section>`;
+        <em>${k === "M" ? fmt(v) : sqPct(v)}</em><small>${Math.round(v / sum * 100)}%</small></button>`).join("") || `<p class="hint">Пока ничего не даёт этого бонуса.</p>`}</div>`);
   },
 
   /* ---------- события страницы ---------- */

@@ -4,7 +4,7 @@
    Настройки — gaider.tower: {sel: Испытание, at: {id: пройдено}, goal, my: {id: [Атака, Защита, ОЗ]}}. */
 "use strict";
 
-CALC_TABS.push(["tower", "Башня Испытаний", "castle", "До какого уровня дойдёте", undefined, "Медаль Испытаний"]);
+CALC_TABS.push(["tower", "Башня Испытаний", "castle", "До какого уровня дойдёте и чего не хватает", undefined, "Медаль Испытаний"]);
 
 // Испытание → [источники отряда (SQ.parts), картинка, чем усилить: [подпись, куда]]
 const TOWER_SRC = {
@@ -74,6 +74,7 @@ CALC_VIEWS.tower = function towerView(body) {
     <div class="card stack" id="twOut"></div></div>
     <section class="card" id="twAll"></section></div>`;
   const root = $("#twRoot");
+  fold($("#twAll"), "Вся Башня", "Медали и где прибавить легче");
 
   const list = () => {
     $("#twL").innerHTML = L.map(tw => `<label class="tw-i ${tw.id === +st.sel ? "on" : ""}" data-tws="${tw.id}"><span class="tw-im">${img(tw)}</span><span class="tw-n"><b>${esc(short(tw))}</b><small>${TOWER_DAY[tw.day]}</small></span>
@@ -88,7 +89,7 @@ CALC_VIEWS.tower = function towerView(body) {
     const bar = (l, x, top, cls) => `<div class="tw-b"><span>${l}</span><span class="sq-sb"><i class="${cls}" style="width:${Math.max(2, Math.min(100, x / (top || 1) * 100)).toFixed(0)}%"></i></span><em>${pct(x)}</em></div>`;
     const N = TOWER.need(tw, g), F = from ? TOWER.need(tw, from) : 0;
     $("#twOut").innerHTML = `<div class="ohead"><div class="otile">${img(tw)}</div><div><h2>${esc(tw.n)}</h2><div class="olv"><span class="tag">${TOWER_DAY[tw.day]}</span><span class="mutedc">с ${tw.castle}-го Дворца, ${max} ${plural(max, "уровень", "уровня", "уровней")}</span></div></div></div>
-      <div class="stats">${stat("Пройдено", n ? fmt(n) : "—", n ? `${Math.round(n / max * 100)}% Испытания` : "впишите слева", "", "castle", "c-accent")}${stat(hand ? "Дойдёте до" : "Отряд дойдёт до", reach !== undefined ? `≈ ${fmt(reach)}` : "—", hand ? "по вашим Хар-кам" : reach !== undefined ? "по странице «Отряд»" : S ? "нет данных в «Отряде»" : "соберите отряд", "big", "star", "c-gold")}</div>
+      ${n || reach !== undefined ? `<div class="stats">${stat("Пройдено", n ? fmt(n) : "—", n ? `${Math.round(n / max * 100)}% Испытания` : "впишите слева", "", "castle", "c-accent")}${stat(hand ? "Дойдёте до" : "Отряд дойдёт до", reach !== undefined ? `≈ ${fmt(reach)}` : "—", hand ? "по вашим Хар-кам" : reach !== undefined ? "по странице «Отряд»" : S ? "нет данных в «Отряде»" : "соберите отряд", "big", "star", "c-gold")}</div>` : ""}
       ${from >= max ? `<p class="sq-tip">${icon("star")}<span>Испытание пройдено полностью.</span></p>` : `
       <label class="fl">Цель<select data-twg>${sqOpts([1, 5, 10, 20, 30, 50].filter((x, i) => !i || from + x <= max).map(x => [x, `${from + x}-й уровень (+${x})`]).concat([[max, `последний, ${max}-й`]]), +st.goal)}</select></label>
       <div class="tw-c"><h3>Атака, Защита и ОЗ стражей</h3>${from ? bar(`${from}-й`, F, N, "ok") : ""}${bar(`${g}-й`, N, N, "")}

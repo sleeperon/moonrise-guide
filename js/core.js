@@ -123,15 +123,32 @@ function addCost(a, b, mult) {
   return a;
 }
 // плитка-показатель: ic — имя иконки (или готовый HTML картинки), icCls — её цвет
+// подпись, которая повторяет число («2 000» под «2 000» или «16 400 000» под «16,4 млн»), уходит во всплывающую подсказку
 function stat(k, v, s, cls, ic, icCls) {
-  return `<div class="stat ${cls || ""}">${ic ? `<span class="si">${ic[0] === "<" ? ic : icon(ic, icCls)}</span>` : ""}<div class="k">${esc(k)}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
+  const raw = /^[+−-]?[\d\s\u00a0\u202f]+$/.test(String(s || "")) ? s : "";
+  if (raw) s = "";
+  return `<div class="stat ${cls || ""}"${raw ? ` title="${raw}"` : ""}>${ic ? `<span class="si">${ic[0] === "<" ? ic : icon(ic, icCls)}</span>` : ""}<div class="k">${esc(k)}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
 }
 function resStats(cost, mult) {
   return COST_KEYS.filter(k => cost[k]).map(k =>
     stat(resName(k), fmtShort(cost[k] * (mult || 1)), fmt(cost[k] * (mult || 1)), "res-" + k, gimg("res", k) || k, "c-" + k)).join("");
 }
-function fact(ic, n, label) {
-  return `<span class="fact">${icon(ic)}<b>${n}</b> ${esc(label)}</span>`;
+/* Второстепенный блок страницы: свёрнут в строку с заголовком и коротким итогом (note). Раскрыть из кода — openFold(el). */
+function fold(el, title, note) {
+  const d = document.createElement("details");
+  d.className = "card fold";
+  d.innerHTML = `<summary><b>${esc(title)}</b><small></small></summary>`;
+  el.replaceWith(d);
+  d.append(el);
+  el.classList.remove("card");
+  d.note = t => { $("small", d.firstChild).textContent = t || ""; };
+  d.note(note);
+  return d;
+}
+function openFold(el) {
+  const d = el && el.closest("details");
+  if (d) d.open = true;
+  if (el) (d || el).scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* Поле поиска со списком вариантов. items: [{id, label, note, search}] */
@@ -206,35 +223,57 @@ async function loadData() {
   ]);
 }
 
+// подразделы: страница → раздел меню, под которым она живёт
+const PAGE_OF = { setups: "squad", ref: "guides" };
+const SUBNAV = {
+  squad: [["squad", "Мой отряд"], ["setups", "Лучшие отряды"]],
+  guides: [["guides", "Гайды"], ["ref-heroes", "Герои"], ["ref-items", "Предметы"], ["ref-buildings", "Здания"], ["ref-armies", "Войска"], ["ref-news", "Что нового"]],
+};
+
+/* Прокрутка: новая страница открывается сверху, «Назад» возвращает туда, где были.
+   У каждой записи истории свой номер (history.state.k), по нему и помним место. */
+const SCROLL = { k: 0, y: {} };
+try { SCROLL.y = JSON.parse(sessionStorage.getItem("gaider.scroll")) || {}; } catch (e) { /* без памяти — просто сверху */ }
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.addEventListener("scroll", () => { if (SCROLL.k) SCROLL.y[SCROLL.k] = Math.round(window.scrollY); }, { passive: true });
+window.addEventListener("pagehide", () => { try { sessionStorage.setItem("gaider.scroll", JSON.stringify(SCROLL.y)); } catch (e) { /* хранилище закрыто */ } });
+function routeScroll() {
+  const old = history.state && history.state.k;
+  if (!old) history.replaceState({ k: Date.now() }, "");
+  SCROLL.k = history.state.k;
+  const y = old ? SCROLL.y[old] || 0 : 0;
+  window.scrollTo(0, y);
+  // расчёт мог дорисоваться позже (свой файл данных): вернуться на место ещё раз
+  if (y) setTimeout(() => { if (SCROLL.k === old && window.scrollY < y) window.scrollTo(0, y); }, 250);
+}
+
 function route() {
-  const page = (location.hash.replace("#", "") || "home").split("-")[0];
-  const name = PAGES[page] ? page : "home";
+  const [, page, tab] = (location.hash.slice(1) || "home").match(/^([a-z]*)[-/]?(.*)$/i);
+  const name = PAGES[page] ? page : "home", p = PAGES[name];
   $$("main > section").forEach(s => { s.hidden = s.dataset.page !== name; });
   $$(".nav a").forEach(a => {
-    if (a.dataset.page === name) a.setAttribute("aria-current", "page");
+    if (a.dataset.page === (PAGE_OF[name] || name)) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  const p = PAGES[name], tab = name === "calc" && location.hash.split("-")[1];   // #calc-hunt — сразу нужный калькулятор
-  if (tab && CALC_TABS.some(x => x[0] === tab) && CALC.tab !== tab) {
-    CALC.tab = tab;
-    store("calcTab", tab);
-    if (p.inited) CALC.go(tab);
+  if (DATA.meta) {
+    if (p.tab) p.tab(tab || "");        // #calc-hunt, #ref-items — сразу нужная вкладка
+    if (!p.inited) { p.inited = true; p.init(); }
+    routeScroll();
   }
-  if (!p.inited && DATA.meta) { p.inited = true; p.init(); }
+  const here = "#" + (name === "ref" ? "ref-" + (store("refTab") || "heroes") : name);
+  $$("main > section:not([hidden]) .sub a").forEach(a => {
+    if (a.getAttribute("href") !== here) return a.removeAttribute("aria-current");
+    a.setAttribute("aria-current", "page");
+    const nav = a.parentElement;        // на телефоне вкладки листаются: открытую держим на виду
+    nav.scrollLeft = a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2;
+  });
 }
 
 window.addEventListener("hashchange", route);
 document.addEventListener("DOMContentLoaded", async () => {
   if (SITE.clan) $("#clanName").textContent = "клан " + SITE.clan;
   $$("[data-ic]").forEach(el => el.insertAdjacentHTML("afterbegin", icon(el.dataset.ic)));
-  // если арт обложки загрузился — нарисованный силуэт не нужен
-  $$(".banner .art").forEach(art => {
-    const url = (art.style.backgroundImage.match(/url\(["']?([^"')]+)/) || [])[1];
-    if (!url) return;
-    const img = new Image();
-    img.onload = () => art.closest(".banner").classList.add("has-art");
-    img.src = url;
-  });
+  $$(".sub").forEach(n => { n.innerHTML = SUBNAV[n.dataset.sub].map(([h, t]) => `<a href="#${h}">${t}</a>`).join(""); });
   route();
   try {
     await loadData();
@@ -248,16 +287,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // ссылка «поделиться городом» (?city=…): предложить загрузить, пока калькулятор ещё не нарисован
   if (typeof SHARE !== "undefined") await SHARE.fromUrl();
-  $("#dataInfo").textContent = `Данные: ${DATA.meta.version}, сборка ${DATA.meta.built}.`;
-  $("#calcFacts").innerHTML = fact("castle", DATA.buildings.length, "зданий")
-    + fact("flask", DATA.techs.length, "исследований") + fact("helmet", DATA.armies.length, "видов войск");
-  if (DATA.squad) {
-    $("#squadFacts").innerHTML = fact("crown", Object.keys(DATA.squad.heroes).length, "героев") + fact("moon", DATA.squad.beasts.length, "Духов") + fact("gem", DATA.squad.cells.length, "ячеек снаряжения");
-    $("#setupsFacts").innerHTML = fact("helmet", 4, "рода войск") + fact("star", 4, "ступени прокачки");
-  }
-  $("#refFacts").innerHTML = fact("crown", DATA.heroes.length, "героев")
-    + fact("gem", fmt(DATA.items.length), "предметов") + fact("castle", DATA.buildings.length, "зданий");
-  const secs = new Set(DATA.guides.map(g => g.section || "Общее"));
-  $("#guideFacts").innerHTML = fact("book", DATA.guides.length, "гайдов") + fact("banner", secs.size, "разделов");
+  $("#dataInfo").textContent = `Данные игры: ${(DATA.meta.version.match(/\d+\.\d+\.\d+/) || [DATA.meta.version])[0]}, собраны ${DATA.meta.built}.`;
   route();
 });

@@ -173,7 +173,7 @@ const evIconize = s => typeof iconize === "function" ? iconize(esc(s)) : esc(s);
 const evCap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const evStageName = (e, w) => w.name && w.name !== e.name ? `«${esc(w.name)}»: ` : "";
 function evScoreBtn(w) {
-  return `<button type="button" class="ev-g" data-score="${esc(w.se.id)}" data-stage="${w.i}" title="Посчитать очки в калькуляторе">${icon("star")}</button>`;
+  return `<button type="button" class="lnk" data-score="${esc(w.se.id)}" data-stage="${w.i}" title="Сколько очков дадут ваши запасы">посчитать очки</button>`;
 }
 // подсказка в карточке: идёт — что делать сейчас; скоро — что придержать до старта
 function evTipHtml(e, w, now) {
@@ -187,7 +187,7 @@ function evTipHtml(e, w, now) {
   }
   if (!txt) return "";
   const st = evStageName(e, w);
-  return `<div class="ev-tip">${icon("bulb")}<span>${st}${evIconize(st ? txt : evCap(txt))}</span>${evScoreBtn(w)}</div>`;
+  return `<div class="ev-tip">${st}${evIconize(st ? txt : evCap(txt))} ${evScoreBtn(w)}</div>`;
 }
 // «Что придержать»: этапы, которые начнутся в ближайшие EV_PREP_HOURS часов
 function evPrepHtml(list, now, age) {
@@ -205,14 +205,18 @@ function evPrepHtml(list, now, age) {
   if (!rows.size) return "";
   const order = { get: 0, spend: 1, plan: 2 };
   const items = [...rows.values()].sort((a, b) => order[a.t.k] - order[b.t.k] || a.w.start - b.w.start);
-  return `<h2>${icon("bulb")} Что придержать <small>${items.length}</small></h2>
-    <p class="hint">События ближайших ${EV_PREP_HOURS / 24} дней. Очки за получение дают только в день события, поэтому до старта не открывайте сундуки и письма.</p>
-    <ul class="ev-prep-l">${items.map(r => `<li class="${r.t.k}"><span class="ev-pk">${EV_TIP_KIND[r.t.k]}</span>
-      <span class="ev-ps"><span>${evIconize(r.t.k === "plan" ? evCap(r.t.prep) : r.t.prep)}</span><small>к «${esc(r.e.name)}»${r.w.name !== r.e.name ? ` · ${esc(r.w.name)}` : ""} · через ${evLeft(r.w.start - now)}</small></span>${evScoreBtn(r.w)}</li>`).join("")}</ul>`;
+  // три коротких списка: не открывать, копить, рассчитать заранее
+  const HEAD = { get: "Не открывайте пока", spend: "Копите", plan: "Рассчитайте время" };
+  return `<h2>Что придержать</h2>
+    <p class="hint">Пригодится в ближайшие ${EV_PREP_HOURS / 24} дня: потраченное раньше очков не даст.</p>
+    <div class="ev-pg">${Object.keys(order).map(k => {
+      const L = items.filter(r => r.t.k === k);
+      return L.length ? `<div><h3>${HEAD[k]}</h3><ul>${L.map(r => `<li>${evIconize(evCap(r.t.prep))}<small>до события «${esc(r.w.name !== r.e.name ? r.w.name : r.e.name)}» ${evLeft(r.w.start - now)}</small></li>`).join("")}</ul></div>` : "";
+    }).join("")}</div>`;
 }
 
 /* ---------- «В календарь»: файл .ics с напоминанием за 15 минут ---------- */
-let EV_SOON = [];
+let EV_SOON = [], EV_ALL = false;     // EV_ALL — показать все дни, а не ближайшие четыре
 const ICS_ALARM_MIN = 15;
 function icsText(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
 function icsTime(ms) { return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
@@ -266,16 +270,9 @@ function drawEvents() {
   EV_SOON = soon;
 
   const runHtml = running.map(e => {
-    const pct = e.start && e.end ? Math.min(100, (now - e.start) / (e.end - e.start) * 100) : null;
-    const endD = e.end ? new Date(e.end) : null;
     const w = evWindows(e, age).find(x => x.start <= now && now < x.end);
-    return `<div class="evc"${e.desc ? ` title="${esc(e.desc)}"` : ""}>
-      <div class="evc-h">${evIcon(e, "big")}<div class="evc-t"><b>${esc(e.name)}</b>
-        <span>${e.end ? `осталось <em>${evLeft(e.end - now)}</em>` : "идёт"}</span></div></div>
-      ${pct !== null ? `<div class="ev-bar"><i style="width:${pct.toFixed(1)}%"></i></div>` : ""}
-      ${w ? evTipHtml(e, w, now) : ""}
-      <div class="evc-f"><span>${endD ? `до ${evFmtTime.format(endD)}, ${evFmtDate.format(endD)}` : ""}</span>${evGuideBtn(e, true)}</div>
-    </div>`;
+    return `<div class="evn"${e.desc ? ` title="${esc(e.desc)}"` : ""}>${evIcon(e, "mid")}<div><b>${esc(e.name)}</b>${w ? evTipHtml(e, w, now) : ""}</div>
+      <span class="evn-t">${e.end ? `ещё ${evLeft(e.end - now)}` : "идёт"}</span>${evGuideBtn(e, true)}</div>`;
   }).join("");
 
   const days = new Map();
@@ -286,7 +283,7 @@ function drawEvents() {
     days.get(key).items.push(e);
   });
   const today = new Date(now).toDateString(), tomorrow = new Date(now + 864e5).toDateString();
-  const soonHtml = Array.from(days.values()).map(({ date, items }) => {
+  const soonHtml = Array.from(days.values()).slice(0, EV_ALL ? 99 : 4).map(({ date, items }) => {
     const ds = date.toDateString();
     const title = ds === today ? "Сегодня" : ds === tomorrow ? "Завтра" : evFmtWeek.format(date);
     return `<div class="card evd"><h3>${esc(title[0].toUpperCase() + title.slice(1))}<small>${esc(evFmtDate.format(date))}</small>
@@ -294,7 +291,7 @@ function drawEvents() {
       <ul>${items.map(e => `<li class="evr"${e.desc ? ` title="${esc(e.desc)}"` : ""}>
         <span class="ev-time">${evFmtTime.format(new Date(e.start))}</span>${evIcon(e, "mid")}
         <span class="evr-t"><b>${esc(e.name)}</b><small>${[e.end ? fmtHuman((e.end - e.start) / 1000) : "",
-          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small>${(w => w ? evTipHtml(e, w, now) : "")(evWindows(e, age)[0])}</span>${evGuideBtn(e)}${evIcsBtn(soon.indexOf(e))}
+          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small>${(w => w ? evTipHtml(e, w, now) : "")(evWindows(e, age)[0])}</span>${evGuideBtn(e, true)}${evIcsBtn(soon.indexOf(e))}
       </li>`).join("")}</ul></div>`;
   }).join("");
 
@@ -302,9 +299,9 @@ function drawEvents() {
   html($("#eventsPrep"), prep);
   $("#eventsPrep").hidden = !prep;
   html($("#eventsNow"), runHtml || `<p class="hint">Сейчас ничего не идёт.</p>`);
+  $("#eventsMore").hidden = EV_ALL || days.size <= 4;
   html($("#eventsSoon"), soonHtml || `<p class="hint">В ближайшие ${DAYS_AHEAD} дней событий не найдено.</p>`);
-  $("#eventsNowN").textContent = running.length;
-  $("#eventFacts").innerHTML = fact("clock", running.length, "идут сейчас") + fact("calendar", soon.length, "скоро");
+
 }
 
 PAGES.events = {
@@ -316,24 +313,17 @@ PAGES.events = {
     }
     const snapAt = DATA.events.snapshot.updated ? new Date(DATA.events.snapshot.updated) : null;
     const snapLive = snapItems().some(it => it.end === null || it.end > Date.now());
-    const snapChip = !snapAt || isNaN(snapAt) ? ""
-      : snapLive ? `<span class="evi">${icon("star")}Сезонные — снимок игры от ${evFmtDate.format(snapAt)}</span>`
-        : `<span class="evi warn" title="Сезонные события из последнего снимка игры уже закончились, новых здесь пока нет">${icon("warn")}Сезонные: снимок от ${evFmtDate.format(snapAt)} устарел</span>`;
-    const young = serverAge(Date.now()) < AGE_MATTERS_DAYS;
     html($("#eventsBody"), `
-      <div class="ev-info">
-        <span class="evi" title="Время показано по часам вашего устройства. Регулярные события посчитаны по таблицам игры.">${icon("clock")}Ваше время</span>
-        ${snapChip}
-        <details class="ev-age-box" ${young ? "open" : ""}><summary>${icon("info")}Сервер моложе ${AGE_MATTERS_DAYS} дней?</summary>
-          <label class="ev-age">Возраст сервера, дней
-            <input type="number" id="serverAge" min="0" max="5000" ${SERVER.opened ? "disabled" : ""}></label>
-          <p class="hint">На молодых серверах часть событий идёт по-другому.</p>
-        </details>
-      </div>
-      <section class="card ev-now"><h2>${icon("clock")} Идут сейчас <small id="eventsNowN"></small></h2><div class="ev-grid" id="eventsNow"></div></section>
+      <section class="card ev-now"><h2>Идут сейчас</h2><div id="eventsNow"></div></section>
       <section class="card ev-prep" id="eventsPrep" hidden></section>
-      <h2 class="ev-soon-h">${icon("calendar")} Скоро</h2>
-      <div class="ev-days" id="eventsSoon"></div>`);
+      <h2 class="ev-soon-h">Скоро</h2>
+      <div class="ev-days" id="eventsSoon"></div>
+      <button type="button" class="btn" id="eventsMore" hidden>Показать все дни</button>
+      <details class="more ev-about"><summary>Откуда расписание и как его уточнить</summary>
+        <p class="hint">Регулярные события посчитаны по таблицам игры, время — по часам вашего устройства. ${!snapAt || isNaN(snapAt) ? "" : snapLive ? `Сезонные — из снимка игры от ${evFmtDate.format(snapAt)}.` : `Сезонных событий здесь может не быть: снимок игры от ${evFmtDate.format(snapAt)} устарел.`} Сверяйте с «Центром Событий».</p>
+        <label class="ev-age">Возраст сервера, дней <input type="number" id="serverAge" min="0" max="5000" ${SERVER.opened ? "disabled" : ""}></label>
+        <p class="hint">На серверах моложе ${AGE_MATTERS_DAYS} дней часть событий идёт по-другому.</p></details>`);
+    $("#eventsMore").onclick = () => { EV_ALL = true; drawEvents(); };
     const inp = $("#serverAge");
     inp.value = serverAge(Date.now());
     inp.addEventListener("change", () => {
@@ -355,10 +345,7 @@ PAGES.events = {
       if (sc && typeof CALC !== "undefined") {
         // калькулятор «Очки событий» с этим событием и этапом
         const ho = { score: { ev: sc.dataset.score, stage: +sc.dataset.stage || 0 } };
-        CALC.tab = "score";
-        store("calcTab", "score");
-        if (PAGES.calc.inited) CALC.go("score", ho); else CALC.handoff = ho;
-        location.hash = "calc";
+        CALC.go("score", ho);
       }
     });
     drawEvents();

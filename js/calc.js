@@ -1,34 +1,33 @@
 /* Калькуляторы: стройка, исследования, обучение, лечение, ускорения, ресурсы. */
 "use strict";
 
+/* Адреса: #calc — список расчётов, #calc-<id> — сам расчёт. Перейти с данными: CALC.go("res", {res: …}). */
 const CALC = {
-  tab: store("calcTab") || "build",
-  handoff: null,           // данные, переданные из одного калькулятора в другой
+  tab: "",                 // открытый расчёт; пусто — список
+  handoff: null,           // данные, переданные из одного расчёта в другой
   go(tab, payload) {
     this.handoff = payload || null;
-    this.tab = tab;
-    store("calcTab", tab);
-    $$("#calcTabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.id === tab)));
-    const pick = $("#calcPick select");
-    if (pick) { pick.value = tab; $("#calcPick .pic").innerHTML = calcPic(tab); }
-    this.render();
-    $("#page-calc").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (location.hash === "#calc-" + tab && PAGES.calc.inited) { this.tab = tab; this.render(); this.top(); }
+    else location.hash = "calc-" + tab;
   },
+  top() { window.scrollTo(0, 0); },
   render() {
-    const body = $("#calcBody");
-    body.oninput = null;
-    (CALC_VIEWS[this.tab] || CALC_VIEWS.build)(body);
+    const body = $("#calcBody"), t = CALC_TABS.find(x => x[0] === this.tab);
+    body.oninput = body.onchange = body.onclick = null;
+    if (!t) { calcCatalog(body); return; }
+    $("#calcHead").innerHTML = `<a class="back" href="#calc">${icon("back")}Все расчёты</a><div class="ph"><h1>${esc(t[1])}</h1><p class="lead">${esc(t[3])}</p></div>`;
+    CALC_VIEWS[this.tab](body);
     this.handoff = null;
   },
 };
 
 const CALC_TABS = [
-  ["build", "Стройка", "hammer", "Здание: уровни, ресурсы, время", undefined, "Сумеречный Дворец"],
-  ["tech", "Исследования", "flask", "Технологии Академии с поиском", undefined, "Академия"],
-  ["train", "Обучение", "helmet", "Юниты × количество с бонусом", undefined, "Барак"],
-  ["heal", "Лечение", "heal", "Раненые: ресурсы и время", undefined, "Госпиталь"],
-  ["speed", "Ускорения", "hourglass", "Набор без лишнего перебора", undefined, "Ускорение"],
-  ["res", "Ресурсы", "scales", "Хватит ли на задуманное", undefined, "Склад"]];
+  ["build", "Стройка", "hammer", "Сколько времени и ресурсов уйдёт на здание", undefined, "Сумеречный Дворец"],
+  ["tech", "Исследования", "flask", "Сколько времени и ресурсов уйдёт на технологию", undefined, "Академия"],
+  ["train", "Обучение войск", "helmet", "Сколько стоит набрать юнитов", undefined, "Барак"],
+  ["heal", "Лечение", "heal", "Сколько стоит вылечить раненых", undefined, "Госпиталь"],
+  ["speed", "Ускорители", "hourglass", "Какие потратить, чтобы закрыть время без лишнего", undefined, "Ускорение"],
+  ["res", "Хватит ли ресурсов", "scales", "Сравнить запас с ценой", undefined, "Склад"]];
 
 const SPEED_KIND = { build: "Строительство", research: "Исследования", train: "Обучение", heal: "Лечение" };
 
@@ -149,7 +148,7 @@ function stepRow(kind, s, sum) {
   const obj = tech ? PLAN.T()[s.id] : PLAN.B()[s.id];
   const lv = n => (tech ? String(n) : n ? lvName(s.id, n) : "нет");
   const auto = !(s.id in (tech ? PLAN.techLv() : PLAN.city()));
-  return `<button type="button" class="prow" data-go="${s.id}" data-from="${s.from}" data-to="${s.to}" title="Открыть в калькуляторе">
+  return `<button type="button" class="prow" data-go="${s.id}" data-from="${s.from}" data-to="${s.to}" title="Посчитать отдельно">
     <span class="pi">${gimg(tech ? "tech" : "bld", s.id, "pr-img") || icon(tech ? "flask" : "castle")}</span>
     <span class="pr-n">${esc(obj ? obj.n : s.id)}${s.copy ? ` <span class="mutedc">· копия ${s.copy + 1}</span>` : ""}<small>${esc(lv(s.from))} → ${esc(lv(s.to))}${auto ? `<i class="auto" title="Ваш уровень не указан — взят минимум по требованиям игры">авто</i>` : ""}</small></span>
     <span class="pt">${icon("clock")}${fmtHuman(sum.fast)}</span>
@@ -157,19 +156,18 @@ function stepRow(kind, s, sum) {
 }
 // итог: время, ресурсы, предметы, сила; extra — плитки сверху (срок в несколько очередей)
 function totalStats(tot, c, mainFast, label, extra) {
+  const cut = [c.speed && `скорость +${c.speed}%`, tot.help >= 60 && `помощь альянса −${fmtHuman(tot.help)}`, tot.free >= 60 && `бесплатное ускорение −${fmtHuman(tot.free)}`].filter(Boolean);
   return `<div class="stats">
-    ${stat("Время", fmtClock(tot.fast), fmtHuman(tot.fast) + (mainFast !== undefined && mainFast !== tot.fast ? ` · ${label} ${fmtHuman(mainFast)}` : ""), "big", "clock", "c-gold")}
+    ${stat("Время", fmtHuman(tot.fast), mainFast !== undefined && mainFast !== tot.fast ? `${label} — ${fmtHuman(mainFast)}` : "", "big", "clock")}
     ${extra || ""}
-    ${c.speed ? stat("Без бонусов", fmtClock(tot.time), `скорость +${c.speed}%`, "", "hourglass", "c-accent") : ""}
-    ${tot.help >= 60 ? stat("Помощь альянса", "−" + fmtHuman(tot.help), `${c.helpN} × ${c.helpS} сек × ${tot.n} ур.`, "ok", "banner", "c-ok") : ""}
-    ${tot.free >= 60 ? stat("Бесплатное ускорение", "−" + fmtHuman(tot.free), `${+c.free} мин × ${tot.n} ур.`, "ok", "hourglass", "c-ok") : ""}
-    ${tot.power ? stat("Сила", "+" + fmtShort(tot.power), fmt(tot.power), "", "bolt", "c-gold") : ""}
     ${costTiles(tot.cost, tot.base)}
     ${itemTiles(tot.items)}
-  </div>`;
+    ${tot.power ? stat("Сила", "+" + fmtShort(tot.power), fmt(tot.power), "", "bolt") : ""}
+  </div>
+  <p class="hint">${cut.length ? `Учтены ваши бонусы: ${cut.join(", ")}. Без них — ${fmtHuman(tot.time)}.` : `Без бонусов к скорости. <button type="button" class="lnk" data-act="bonus">Указать мои бонусы</button>`}</p>`;
 }
 function queueStat(span, q) {
-  return stat(`В ${q} ${plural(q, "очередь", "очереди", "очередей")}`, fmtClock(span), fmtHuman(span) + " · по календарю", "", "calendar", "c-accent");
+  return stat(`В ${q} ${plural(q, "очередь", "очереди", "очередей")}`, fmtHuman(span), "по календарю", "", "calendar", "c-accent");
 }
 function doneCard(text) {
   return `<div class="done-msg">${icon("check")}<span>${esc(text)}</span></div>`;
@@ -241,11 +239,11 @@ function buildView(body) {
         <button type="button" class="btn s" data-q="castle" id="bQCastle">как Дворец</button>
         <button type="button" class="btn s" data-q="max">максимум</button></div>
       <p class="hint ih" id="bLvHint" hidden>${icon("info")}<span>36–40 — Сияние I–V, дальше — Энергилит: 5 этапов на уровень.</span></p>
-      <label class="fl acad" id="bCopiesRow" hidden><span>${icon("castle")}Улучшить</span><select id="bCopies"></select></label>
-      ${toggle("bSide", st.side, "Попутные здания", "Всё, что придётся улучшить по пути")}
-      <div class="fl acad"><span>${icon("hammer")}Очереди стройки</span>
-        <div class="seg big" id="bQ"><button type="button" data-qn="1">одна</button><button type="button" data-qn="2">две</button></div></div>
-      <div id="bSum"></div>
+      <label class="fl" id="bCopiesRow" hidden>Сколько таких зданий<select id="bCopies"></select></label>
+      <details class="opt"><summary>Настройки</summary><div class="stack">
+        ${toggle("bSide", st.side, "Считать попутные здания", "Всё, что придётся улучшить по пути")}
+        <div class="fl acad"><span>Очереди стройки</span>
+          <div class="seg big" id="bQ"><button type="button" data-qn="1">одна</button><button type="button" data-qn="2">две</button></div></div></div></details>
     </div>
     <div class="card stack" id="bOut"></div>
   </div>
@@ -254,6 +252,7 @@ function buildView(body) {
   <section class="card bcard" id="buildBonus"></section>`;
 
   const fromSel = $("#bFrom"), toSel = $("#bTo"), out = $("#bOut"), city = $("#cityPanel"), planSec = $("#bPlan");
+  const cityFold = fold(city, "Мой город"), bonFold = fold($("#buildBonus"), "Мои бонусы к стройке");
   const lvOf = id => PLAN.bLevels(id);
   wireSteppers(body);
 
@@ -286,7 +285,6 @@ function buildView(body) {
     st.to = Math.min(Math.max(st.to, Math.min(st.from + 1, max)), max);
     fromSel.innerHTML = levelOptions(max, st.from, 0, n => (n ? lvLabel(st.id, n) : "нет"));
     toSel.innerHTML = levelOptions(max, st.to, Math.min(st.from + 1, max), n => lvLabel(st.id, n));
-    $("#bLvHint").hidden = !(B[st.id].hl || B[st.id].cl);
     $("#bQCastle").hidden = st.id === CASTLE;
   }
   function fillQ() { $$("#bQ button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.qn === st.q))); }
@@ -331,14 +329,6 @@ function buildView(body) {
   }
 
   // --- Мой город ---
-  function citySummary() {
-    const mine = PLAN.city(), n = Object.keys(mine).length, lv = PLAN.cityLevels();
-    return `<div class="bsum csum"><span class="bs">${icon("castle")}Мой город:
-      ${n ? `<b>${esc(B[CASTLE] ? B[CASTLE].n : "Дворец")} ${esc(lvName(CASTLE, lv[CASTLE] || 0))}</b>` : "<b>не указан</b>"}</span>
-      ${n ? `<span class="bs">указано <b>${n}</b> из ${DATA.buildings.length}</span>` : ""}
-      ${planList().length ? `<span class="bs">${icon("star")}в плане <b>${planList().length}</b></span>` : ""}
-      <button type="button" class="btn ghost s" data-act="city">${icon("castle")}Настроить</button></div>`;
-  }
   function cityRow(b, mine, need, castle) {
     const id = String(b.id), exp = id in mine, arr = PLAN.copiesOf(id).arr, has = arr.length > 0;
     const max = PLAN.maxLv(b), top = has ? Math.max(...arr) : 0, unlock = castleUnlock(b);
@@ -368,6 +358,7 @@ function buildView(body) {
   function drawCity() {
     const mine = PLAN.city(), need = PLAN.cityNeed(), castle = PLAN.cityLevels()[CASTLE] || 0;
     const known = Object.keys(mine).length;
+    cityFold.note(known ? `Дворец ${lvName(CASTLE, castle)} · указано ${known} из ${DATA.buildings.length}` : "не указан — уровни взяты по минимуму игры");
     city.innerHTML = `<div class="bhead"><h2>${icon("castle")}Мой город</h2>
         <span class="hint">Отметьте, какие здания у вас есть и какого они уровня. Что не трогали — «авто»: минимум, который требует игра.</span></div>
       <div class="quick cq">
@@ -474,6 +465,7 @@ function buildView(body) {
       if (a && a.dataset.act === "res") CALC.go("res", { cost: tot.cost });
       if (a && a.dataset.act === "speed") CALC.go("speed", { sec: Math.ceil(tot.fast), kind: "build" });
       if (a && a.dataset.act === "score") toScore(tot, "build");
+      if (a && a.dataset.act === "bonus") openFold(bonFold);
       if (del) { store("bplan", planList().filter(x => x.id !== del.dataset.pdel)); drawPlan(); draw(); }
       if (e.target.closest("[data-pclear]")) { store("bplan", []); drawPlan(); draw(); }
       if (ed || g) {
@@ -487,6 +479,7 @@ function buildView(body) {
   // --- итог по выбранному зданию ---
   function draw() {
     store("build", st);
+    $("#bLvHint").hidden = st.to <= 35 || !(B[st.id].hl || B[st.id].cl);
     const b = B[st.id], c = BONUS.calc();
     const n = multi(b) ? st.n || 1 : 1;
     const plan = PLAN.buildPlan({ [st.id]: st.to }, { [st.id]: st.from }, n > 1 ? { [st.id]: n } : null);
@@ -500,7 +493,7 @@ function buildView(body) {
     const rows = mainStep ? mainStep.rows : [];
     const span = st.q > 1 && tot.n ? PLAN.schedule([...mainSteps, ...side.map(x => x.s)], BCOLS, t => BONUS.levelTime(t, c), st.q) : 0;
     const inPlan = planList().some(x => x.id === st.id);
-    $("#bSum").innerHTML = BONUS.summary(c) + citySummary();
+    bonFold.note(BONUS.short(c));
     const lv = k => (k ? lvName(st.id, k) : "нет");
     out.innerHTML = `
       <div class="ohead">${gimg("bld", b.id, "hd")}<div><h2>${esc(b.n)}</h2>
@@ -516,8 +509,8 @@ function buildView(body) {
           <div class="quick"><button type="button" class="btn s" data-act="like">${icon("castle")}Все здания как Дворец</button>
             <button type="button" class="btn ghost s" data-act="city">Настроить по одному</button></div></div></div>` : "")(side.filter(x => !(x.s.id in PLAN.city())).length)}
         ${side.map(x => stepRow("build", x.s, x.sum)).join("")}
-        ${st.q < 2 ? `<p class="hint ih">${icon("info")}<span>Время — сумма всех улучшений. Есть вторая очередь стройки — включите «две», и калькулятор посчитает срок.</span></p>` : ""}</div>` : ""}
-      ${!st.side && sideSteps.length ? `<p class="callout warn">${icon("warn")}<span>По пути нужно улучшить ещё ${sideSteps.length} ${plural(sideSteps.length, "здание", "здания", "зданий")}. Включите «Попутные здания», чтобы добавить их в итог.</span></p>` : ""}
+        ${st.q < 2 ? `<p class="hint ih">${icon("info")}<span>Время — сумма всех улучшений. Есть вторая очередь стройки — выберите «две» в «Настройках», и сайт посчитает срок.</span></p>` : ""}</div>` : ""}
+      ${!st.side && sideSteps.length ? `<p class="callout warn">${icon("warn")}<span>По пути нужно улучшить ещё ${sideSteps.length} ${plural(sideSteps.length, "здание", "здания", "зданий")}. Включите их в «Настройках», чтобы добавить их в итог.</span></p>` : ""}
       <div><h3>Требования к цели</h3>${reqChips(reqsOf(rows, BCOLS.req), plan.cur, "build")}</div>`}
       ${actions(main.n ? tot.cost : {}, main.n ? tot.fast : 0, "build",
         `<button class="btn s${inPlan ? "" : " primary"}" data-act="plan">${icon("star")}${inPlan ? "Обновить в плане" : "Добавить в план"}</button>` +
@@ -528,7 +521,8 @@ function buildView(body) {
       const a = e.target.closest("[data-act]"), g = e.target.closest("[data-go]");
       if (a && a.dataset.act === "res") CALC.go("res", { cost: tot.cost });
       if (a && a.dataset.act === "speed") CALC.go("speed", { sec: Math.ceil(tot.fast), kind: "build" });
-      if (a && a.dataset.act === "city") city.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (a && a.dataset.act === "city") openFold(city);
+      if (a && a.dataset.act === "bonus") openFold(bonFold);
       if (a && a.dataset.act === "plan") addToPlan();
       if (a && a.dataset.act === "score") toScore(tot, "build");
       if (a && a.dataset.act === "like" && likeCastle()) cityChanged();
@@ -536,10 +530,6 @@ function buildView(body) {
     };
     drawPlan();
   }
-  $("#bSum").onclick = e => {
-    const a = e.target.closest("[data-act]");
-    if (a) (a.dataset.act === "city" ? city : $("#buildBonus")).scrollIntoView({ behavior: "smooth", block: "start" });
-  };
   fillSel(); fillCopies(); fillLevels(); fillQ(); drawCity();
   BONUS.panel($("#buildBonus"), () => draw());
 }
@@ -556,8 +546,6 @@ function techView(body) {
   if (st.mode === "one") st.tab = String(T[st.id].tab);
   const tabIds = tab => DATA.techs.filter(t => String(t.tab) === String(tab)).map(t => String(t.id));
   const lvOf = id => PLAN.tLevels(id);
-  const findKey = t => `${t.n} — ${tabs[t.tab] || ""}`;
-  const byKey = Object.fromEntries(DATA.techs.map(t => [findKey(t), String(t.id)]));
 
   body.innerHTML = `<div class="grid2">
     <div class="card stack">
@@ -565,8 +553,6 @@ function techView(body) {
       <label class="fl">Ветка<select id="tTab"></select></label>
       <div class="selrow"><span class="bti" id="tSelImg"></span>
         <label class="fl grow">Исследование<select id="tSel"></select></label></div>
-      <input type="search" class="tfind" id="tFind" list="tFindList" placeholder="Найти по названию во всех ветках" autocomplete="off">
-      <datalist id="tFindList">${DATA.techs.map(t => `<option value="${esc(findKey(t))}"></option>`).join("")}</datalist>
       <div class="stack" id="tOne">
         <div class="lvrow">
           <div class="fl">Сейчас${stepper("tFrom")}</div>
@@ -578,9 +564,9 @@ function techView(body) {
           <button type="button" class="btn s" data-q="5">+5</button>
           <button type="button" class="btn s" data-q="max">максимум</button></div>
       </div>
-      ${toggle("tSide", st.side, "Нужные исследования по пути", "Всё, без чего цель не открыть")}
-      <label class="fl acad"><span>${icon("castle")}Моя Академия</span><select id="tAcad"></select></label>
-      <div id="tSum"></div>
+      <details class="opt"><summary>Настройки</summary><div class="stack">
+        ${toggle("tSide", st.side, "Считать нужные по пути", "Всё, без чего цель не открыть")}
+        <label class="fl">Уровень моей Академии<select id="tAcad"></select></label></div></details>
     </div>
     <div class="card stack" id="tOut"></div>
   </div>
@@ -589,6 +575,7 @@ function techView(body) {
   <section class="card bcard" id="techBonus"></section>`;
   wireSteppers(body);
   const out = $("#tOut"), fromSel = $("#tFrom"), toSel = $("#tTo");
+  const allFold = fold($("#tAll"), "Все ветки до максимума"), bonFold = fold($("#techBonus"), "Мои бонусы к исследованиям");
 
   // --- выбор: ветка и исследование списками ---
   function fillSels() {
@@ -624,12 +611,6 @@ function techView(body) {
   }
   $("#tTab").onchange = e => { st.tab = e.target.value; st.mode = "tab"; drawAll(); };
   $("#tSel").onchange = e => { if (e.target.value) pickTech(e.target.value); else { st.mode = "tab"; drawAll(); } };
-  $("#tFind").addEventListener("input", e => {
-    const id = byKey[e.target.value];
-    if (!id) return;
-    e.target.value = ""; e.target.blur();
-    pickTech(id);
-  });
   fromSel.onchange = () => {
     st.from = +fromSel.value;
     PLAN.setTech(st.id, st.from);
@@ -683,7 +664,7 @@ function techView(body) {
       <div class="cline"><span class="mutedc">Стройка с попутными (${bn.steps.length} ${plural(bn.steps.length, "здание", "здания", "зданий")}):</span>
         <span class="cl">${icon("clock")}${fmtHuman(bn.sum.fast)}</span>${costLine(bn.sum.cost, bn.sum.items)}</div>
       <div class="quick">${ids.map(id => `<button type="button" class="btn s" data-bgo="${id}" data-from="${bn.city[id] || 0}" data-to="${bn.short[id]}">${icon("hammer")}${esc(DATA.meta.names[id] || id)} — в стройку</button>`).join("")}</div>
-      <p class="hint">Уровни зданий берутся из «Моего города» на вкладке «Стройка».</p></div></div>`;
+      <p class="hint">Уровни зданий берутся из «Моего города» в расчёте «Стройка».</p></div></div>`;
   }
   function wireOut(tot, bn) {
     out.onclick = e => {
@@ -691,6 +672,7 @@ function techView(body) {
       if (a && a.dataset.act === "res") CALC.go("res", { cost: PLAN.merge(tot, bn && bn.sum).cost });
       if (a && a.dataset.act === "speed") CALC.go("speed", { sec: Math.ceil(tot.fast), kind: "research" });
       if (a && a.dataset.act === "score") toScore(tot, "tech");
+      if (a && a.dataset.act === "bonus") openFold(bonFold);
       if (bg) CALC.go("build", { build: { id: bg.dataset.bgo, from: +bg.dataset.from, to: +bg.dataset.to } });
       if (g) {
         pickTech(g.dataset.go, +g.dataset.from, +g.dataset.to);
@@ -720,7 +702,7 @@ function techView(body) {
       ${totalStats(tot, c, side.length ? main.fast : undefined, "само исследование")}
       ${buildCallout(bn)}
       ${side.length ? `<div class="plist"><h3>${icon("flask")}Сначала изучить</h3>${side.map(x => stepRow("tech", x.s, x.sum)).join("")}</div>` : ""}
-      ${!st.side && sideSteps.length ? `<p class="callout warn">${icon("warn")}<span>Сначала нужно изучить ещё ${sideSteps.length} ${plural(sideSteps.length, "исследование", "исследования", "исследований")}. Включите «Нужные исследования по пути», чтобы добавить их в итог.</span></p>` : ""}
+      ${!st.side && sideSteps.length ? `<p class="callout warn">${icon("warn")}<span>Сначала нужно изучить ещё ${sideSteps.length} ${plural(sideSteps.length, "исследование", "исследования", "исследований")}. Включите их в «Настройках», чтобы добавить их в итог.</span></p>` : ""}
       <div><h3>Требования к цели</h3>${reqChips(reqsOf(rows, TCOLS.breq), PLAN.cityLevels(), "build")}
         ${Object.keys(treq).length ? `<div class="rq2">${reqChips(treq, plan.cur, "tech")}</div>` : ""}</div>
       ${actions(tot.cost, tot.fast, "research", `<button class="btn s" data-act="score">${icon("crown")}Очки событий</button>`)}
@@ -749,7 +731,7 @@ function techView(body) {
       ${totalStats(tot, c, side.length ? mainSum.fast : undefined, "только ветка")}
       ${buildCallout(bn)}
       ${side.length ? `<div class="plist"><h3>${icon("flask")}Из других веток</h3>${side.map(x => stepRow("tech", x.s, x.sum)).join("")}</div>` : ""}
-      ${!st.side && outside.length ? `<p class="callout warn">${icon("warn")}<span>Ещё ${outside.length} ${plural(outside.length, "исследование", "исследования", "исследований")} из других веток нужны по пути — включите «Нужные исследования по пути».</span></p>` : ""}
+      ${!st.side && outside.length ? `<p class="callout warn">${icon("warn")}<span>Ещё ${outside.length} ${plural(outside.length, "исследование", "исследования", "исследований")} из других веток нужны по пути — включите их в «Настройках».</span></p>` : ""}
       ${actions(tot.cost, tot.fast, "research", `<button class="btn s" data-act="score">${icon("crown")}Очки событий</button>`)}`}`;
     wireOut(tot, bn);
     drawList(cur, plan, c);
@@ -812,6 +794,7 @@ function techView(body) {
       return { tab, name, sum: PLAN.sum(plan.steps.filter(s => inTab.has(s.id)), TCOLS, lvOf, TBONUS, c) };
     });
     const all = PLAN.merge(...data.map(d => d.sum));
+    allFold.note(all.n ? `осталось ${fmtHuman(all.fast)}` : "всё изучено");
     const itemIds = Object.keys(all.items).filter(id => all.items[id] > 0);
     const keys = COST_KEYS.filter(k => all.cost[k] >= 1);
     const cells = sum => `<td>${sum.n ? fmtHuman(sum.fast) : "—"}</td>
@@ -840,12 +823,11 @@ function techView(body) {
     const one = st.mode === "one";
     $("#tOne").hidden = !one;
     $("#tList").hidden = one;
-    $("#tSum").innerHTML = TBONUS.summary(c);
+    bonFold.note(TBONUS.short(c));
     fillSels(); fillAcad();
     if (one) drawOne(c); else drawTab(c);
     drawAllTabs(c);
   }
-  $("#tSum").onclick = e => { if (e.target.closest("[data-act=bonus]")) $("#techBonus").scrollIntoView({ behavior: "smooth", block: "start" }); };
   fillLevels();
   TBONUS.panel($("#techBonus"), () => drawAll());
 }
@@ -923,11 +905,11 @@ const CALC_VIEWS = {
       const totalHave = ownTotal + Object.entries(uni).reduce((s, [d, n]) => s + d * n, 0);
       out.innerHTML = `<h2>Результат</h2>
         <div class="stats">
-          ${stat("Нужно закрыть", fmtClock(target), fmtHuman(target), "", "clock", "c-accent")}
-          ${stat("Потратить", fmtClock(used), fmtHuman(used), "big", "hourglass", "c-gold")}
-          ${rest > 0 ? stat("Не хватает", fmtClock(rest), fmtHuman(rest), "bad", "hourglass")
-                     : stat("Перебор", fmtClock(-rest), -rest < 60 ? "почти без потерь" : fmtHuman(-rest), "ok", "star", "c-ok")}
-          ${stat("Весь запас", fmtClock(totalHave), fmtHuman(totalHave), "", "banner", "c-accent")}
+          ${stat("Нужно закрыть", fmtHuman(target), "", "", "clock", "c-accent")}
+          ${stat("Потратить", fmtHuman(used), "", "big", "hourglass", "c-gold")}
+          ${rest > 0 ? stat("Не хватает", fmtHuman(rest), "", "bad", "hourglass")
+                     : stat("Перебор", fmtHuman(-rest), -rest < 60 ? "почти без потерь" : "", "ok", "star", "c-ok")}
+          ${stat("Весь запас", fmtHuman(totalHave), "", "", "banner", "c-accent")}
         </div>
         ${allChips ? `<div><h3>Использовать</h3><div class="plan chips">${allChips}</div></div>`
                    : `<p class="empty">Введите, сколько у вас ускорителей каждого номинала.</p>`}
@@ -942,8 +924,8 @@ const CALC_VIEWS = {
     if (CALC.handoff) st.need = Object.fromEntries(COST_KEYS.map(k => [k, CALC.handoff.cost[k] ? String(Math.ceil(CALC.handoff.cost[k])) : ""]));
     body.innerHTML = `<div class="grid2">
       <div class="card stack">
-        <h2>${icon("scales")}Хватит ли ресурсов</h2>
-        <p class="hint ih">${icon("info")}<span>Пишите «1,5м», «250к». «Нужно» подставляют кнопки других калькуляторов.</span></p>
+        <h2>${icon("scales")}Ресурсы</h2>
+        <p class="hint ih">${icon("info")}<span>Пишите «1,5м», «250к». «Нужно» подставится само, если прийти сюда из другого расчёта.</span></p>
         <div class="tbl-wrap" style="background:transparent;border:0">
           <table><thead><tr><th>Ресурс</th><th>Есть</th><th>Нужно</th></tr></thead><tbody>
           ${COST_KEYS.map(k => `<tr><td class="t"><span class="u">${resIcon(k, "sm")}${esc(resName(k))}</span></td>
@@ -973,8 +955,9 @@ const CALC_VIEWS = {
     body.onclick = e => {
       if (!e.target.closest("[data-act=city]")) return;
       CALC.go("build");
-      setTimeout(() => { const c = $("#cityPanel"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+      setTimeout(() => openFold($("#cityPanel")), 150);
     };
+    fold($("#resProd"), "Добыча моих зданий", "когда накоплю сам");
     $("#resClearNeed").onclick = () => { st.need = {}; COST_KEYS.forEach(k => { $("#need_" + k).value = ""; }); draw(); };
     // добыча в час по ресурсам: все копии зданий из «Моего города», бонус VIP (кроме Эссенции) и «ещё бонус»
     function production() {
@@ -1002,10 +985,10 @@ const CALC_VIEWS = {
           else when = `<span class="badc">нет добычи</span>`;
         }
         return `<tr><td class="t"><span class="u">${resIcon(k, "sm")}${esc(resName(k))}</span><small class="pb">${p.list.join("; ")}</small></td>
-          <td>${p.rate ? fmtShort(p.rate) : "—"}${p.bonus && p.base ? `<small>+${+p.bonus.toFixed(2)}%</small>` : ""}</td><td class="hm">${p.rate ? fmtShort(p.rate * 24) : "—"}</td>
-          <td class="hm">${p.cap ? fmtShort(p.cap) + `<small>≈ ${fmtHuman(p.cap / (p.base || 1) * 3600)}</small>` : "—"}</td><td class="when">${when}</td></tr>`;
+          <td>${p.rate ? fmtShort(p.rate) : "—"}${p.bonus && p.base ? `<small>+${+p.bonus.toFixed(2)}%</small>` : ""}</td><td class="wide">${p.rate ? fmtShort(p.rate * 24) : "—"}</td>
+          <td class="wide">${p.cap ? fmtShort(p.cap) + `<small>≈ ${fmtHuman(p.cap / (p.base || 1) * 3600)}</small>` : "—"}</td><td class="when">${when}</td></tr>`;
       }).join("");
-      $("#resProdOut").innerHTML = `<div class="tbl-wrap"><table class="prodt"><thead><tr><th class="l">Ресурс и здания</th><th>В час</th><th class="hm">В сутки</th><th class="hm">Вмещают до сбора</th><th>Когда накоплю</th></tr></thead>
+      $("#resProdOut").innerHTML = `<div class="tbl-wrap"><table class="prodt"><thead><tr><th class="l">Ресурс и здания</th><th>В час</th><th class="wide">В сутки</th><th class="wide">Вмещают до сбора</th><th>Когда накоплю</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
         <p class="hint ih">${icon("info")}<span>${anyNeed ? "«Когда накоплю» — только добычей зданий, без сбора на карте, наград и сундуков." : "Заполните «Есть» и «Нужно» выше — появится, через сколько накопится недостающее."}
           Здание перестаёт копить, когда заполнено, — забирайте вовремя.</span></p>
@@ -1029,7 +1012,7 @@ const CALC_VIEWS = {
       }).join("");
       const out = $("#resOut");
       if (err) { out.innerHTML = `<h2>Итог</h2><p class="hint warn">Не понял одно из чисел. Пример: 1,5м или 250к.</p>`; return; }
-      if (!any) { out.innerHTML = `<h2>Итог</h2><p class="empty">Заполните колонку «Нужно» или нажмите «Хватит ли ресурсов?» в калькуляторе стройки, исследований или войск.</p>`; return; }
+      if (!any) { out.innerHTML = `<h2>Итог</h2><p class="empty">Заполните колонку «Нужно» или нажмите «Хватит ли ресурсов?» в «Стройке», «Исследованиях» или «Обучении войск».</p>`; return; }
       out.innerHTML = `<h2>Итог</h2>
         <div class="stats">${stat("Вердикт", bad ? "Не хватает" : "Хватает", bad ? "добрать недостающее" : "можно запускать", bad ? "bad big" : "ok big", "scales", bad ? "" : "c-ok")}</div>
         <div class="tbl-wrap"><table><thead><tr><th>Ресурс</th><th>Есть</th><th>Нужно</th><th>Разница</th><th>Покрыто</th></tr></thead>
@@ -1050,7 +1033,7 @@ function unitCalc(body, mode) {
   for (const u of units) (groups[u.k] = groups[u.k] || []).push(u);
   body.innerHTML = `<div class="grid2">
     <div class="card stack">
-      <h2>${icon(heal ? "heal" : "helmet")}${heal ? "Лечение раненых" : "Обучение войск"}</h2>
+      <h2>${icon(heal ? "heal" : "helmet")}${heal ? "Кого лечим" : "Кого обучаем"}</h2>
       <label class="f">Юнит<select id="${key}Unit">${Object.entries(groups).map(([g, list]) =>
         `<optgroup label="${esc(g)}">${list.map(u => `<option value="${u.id}" ${String(u.id) === String(st.id) ? "selected" : ""}>T${u.t} · ${esc(u.n)}</option>`).join("")}</optgroup>`).join("")}</select></label>
       <div class="row">
@@ -1077,9 +1060,8 @@ function unitCalc(body, mode) {
     out.innerHTML = `<div><h2>${gimg("army", u.id, "hd")}<span>${esc(u.n)} × ${fmt(n)}</span></h2>
         <p class="hint">${esc(u.k)} · T${u.t} · ${esc(u.camp)}</p></div>
       <div class="stats">
-        ${stat("Время с бонусом", fmtClock(fast), fmtHuman(fast), "big", "clock", "c-gold")}
-        ${stat("Без бонуса", fmtClock(time), fmtHuman(time), "", "hourglass", "c-accent")}
-        ${stat("На 1 шт.", fmtClock(withBonus(per, st.bonus)), (per % 1 ? per.toFixed(1) : per) + " с без бонуса", "", "helmet", "c-accent")}
+        ${stat("Время", fmtHuman(fast), st.bonus ? `без бонуса — ${fmtHuman(time)}` : "", "big", "clock")}
+        ${stat("На одного", withBonus(per, st.bonus) < 60 ? trim(withBonus(per, st.bonus)) + " с" : fmtHuman(withBonus(per, st.bonus)), "", "", "helmet")}
         ${!heal ? stat("Сила", "+" + fmtShort(u.pw * n), fmt(u.pw * n), "", "bolt", "c-gold") : ""}
         ${resStats(cost)}
       </div>
@@ -1095,21 +1077,26 @@ function unitCalc(body, mode) {
   draw();
 }
 
-// порядок и группы: на компьютере — плитки, на телефоне — один список
-const CALC_GROUPS = [["Город", ["build", "tech", "train", "heal", "speed", "res"]], ["Ресурсы", ["gather", "stock", "shop", "boxes"]], ["Прокачка", ["grow", "talent", "refine"]],
-  ["Бой", ["raid", "hunt", "tower", "season"]], ["Клан и события", ["week", "score", "mobil", "ally"]]];
+// порядок и группы в списке расчётов; новую вкладку добавляйте и сюда
+const CALC_GROUPS = [["Город и войска", ["build", "tech", "train", "heal", "speed", "res"]], ["События и клан", ["week", "score", "mobil", "ally"]],
+  ["Ресурсы и покупки", ["stock", "gather", "shop", "boxes"]], ["Бой", ["raid", "hunt", "tower", "season"]], ["Герои и снаряжение", ["grow", "talent", "refine"]]];
 function calcPic(id) { const t = CALC_TABS.find(x => x[0] === id) || CALC_TABS[0]; return (t[5] && tImg(t[5])) || icon(t[2]); }
+// строка-ссылка на расчёт: список расчётов и главная
+function calcLink(id) {
+  const t = CALC_TABS.find(x => x[0] === id);
+  return t ? `<a class="lk" href="#calc-${id}"><span class="pic">${calcPic(id)}</span><span><b>${esc(t[1])}</b><small>${esc(t[3])}</small></span></a>` : "";
+}
+function calcCatalog(body) {
+  $("#calcHead").innerHTML = `<div class="ph"><h1>Расчёты</h1><p class="lead">Выберите, что нужно посчитать. Цифры — из файлов игры.</p></div>`;
+  body.innerHTML = CALC_GROUPS.map(([g, ids]) => `<section class="lgrp"><h2>${g}</h2><div class="lnks">${ids.map(calcLink).join("")}</div></section>`).join("");
+}
 
 PAGES.calc = {
-  init() {
-    const order = CALC_GROUPS.flatMap(g => g[1]), at = id => (order.includes(id) ? order.indexOf(id) : 99);
-    CALC_TABS.sort((a, b) => at(a[0]) - at(b[0]));
-    if (!CALC_VIEWS[CALC.tab]) CALC.tab = "build";
-    pills($("#calcTabs"), CALC_TABS, CALC.tab, id => CALC.go(id));
-    const name = id => (CALC_TABS.find(t => t[0] === id) || [])[1];
-    const groups = CALC_GROUPS.map(([g, ids]) => `<optgroup label="${g}">${ids.filter(name).map(id => `<option value="${id}"${id === CALC.tab ? " selected" : ""}>${esc(name(id))}</option>`).join("")}</optgroup>`).join("");
-    $("#calcPick").innerHTML = `<span class="pic">${calcPic(CALC.tab)}</span><label class="fl">Калькулятор<select>${groups}</select></label>`;
-    $("#calcPick select").onchange = e => CALC.go(e.target.value);
-    CALC.render();
+  tab(id) {
+    const t = CALC_TABS.some(x => x[0] === id) ? id : "";
+    if (this.inited && t === CALC.tab && !CALC.handoff) return;
+    CALC.tab = t;
+    if (this.inited) { CALC.render(); CALC.top(); }
   },
+  init() { CALC.render(); },
 };

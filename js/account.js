@@ -54,7 +54,7 @@ function accDraw() {
           `<option value="${l}" ${l === castle ? "selected" : ""}>${esc(lvName(CASTLE, l))}</option>`).join("")}</select>
         <small>Остальные здания — в «Моём городе»</small></label>
     </div>
-    <h4 class="acc-h">Что указано в калькуляторах</h4>
+    <h4 class="acc-h">Что я уже указал</h4>
     <div class="acc-sum">${accSummary().map(([ic, n, v, tab]) => `<button type="button" class="acc-s" data-acc-go="${tab}">
       ${icon(ic)}<span><b>${esc(n)}</b><small>${esc(v)}</small></span>${icon("arrow")}</button>`).join("")}</div>
     ${typeof PWA !== "undefined" ? `<h4 class="acc-h">Приложение на телефоне</h4>${PWA.html()}` : ""}

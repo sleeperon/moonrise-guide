@@ -74,7 +74,7 @@ const SHARE = {
       if (o[k] === undefined) localStorage.removeItem("gaider." + key); else store(key, o[k]);
     }
   },
-  link(code) { return location.origin + location.pathname + "?city=" + code + "#calc"; },
+  link(code) { return location.origin + location.pathname + "?city=" + code + "#calc-build"; },
 
   toast(text) {
     const t = document.createElement("div");
@@ -136,7 +136,7 @@ const SHARE = {
   async fromUrl() {
     const q = new URLSearchParams(location.search), squad = q.get("squad"), code = squad || q.get("city");
     if (!code) return;
-    history.replaceState(null, "", location.pathname + (squad ? "#squad" : location.hash || "#calc"));
+    history.replaceState(null, "", location.pathname + (squad ? "#squad" : location.hash || "#calc-build"));
     await this.load("?city=" + code, true);
   },
 };

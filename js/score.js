@@ -3,7 +3,7 @@
    Запасы игрока общие для всех событий (ключ — подпись строки), хранятся в браузере (gaider.score). */
 "use strict";
 
-CALC_TABS.push(["score", "Очки событий", "star", "Сколько очков даст запас", undefined, "Славный Владыка"]);
+CALC_TABS.push(["score", "Очки событий", "star", "Сколько очков дадут ваши запасы", undefined, "Славный Владыка"]);
 
 const SC_ICONS = { min: "hourglass", tier: "helmet", hero: "crown", energy: "bolt", ap: "swords", quill: "swords",
   gear: "shield", beast: "sprout", charm: "star", relic: "gem", legacy: "star", coin: "gem", daily: "calendar",

@@ -3,7 +3,7 @@
    Сила рейда — та же оценка, что на страницах «Отряд» и «Монстры и лесенка». Настройки — gaider.raid. */
 "use strict";
 
-CALC_TABS.push(["raid", "Рейд", "horseshoe", "Сколько слать каждому", undefined, "Битва за Сумеречный Град"]);
+CALC_TABS.push(["raid", "Рейд", "horseshoe", "Сколько войск слать каждому", undefined, "Битва за Сумеречный Град"]);
 
 const RAID = {
   // сколько слать каждому, чтобы заполнить free мест: у кого марш меньше общей доли, шлёт весь
@@ -37,8 +37,8 @@ CALC_VIEWS.raid = body => {
   const lead = () => +st.lead || R.march;
 
   function inputs() {
-    $("#rdIn").innerHTML = `<h2>${icon("banner")}Лидер</h2>
-      <label class="fl">Размер рейда<select data-r="from">${sqOpts([...(cur ? [["squad", "из «Моего отряда»"]] : []), ["hall", "по Залу Войны"], ["hand", "знаю точно"]], st.from)}</select></label>
+    $("#rdIn").innerHTML = `<h2>${icon("banner")}Размер рейда</h2>
+      <label class="fl">Откуда взять<select data-r="from">${sqOpts([...(cur ? [["squad", "из «Моего отряда»"]] : []), ["hall", "по Залу Войны"], ["hand", "знаю точно"]], st.from)}</select></label>
       ${st.from === "hall" ? `<div class="se-2"><label class="fl">Зал Войны<select data-r="hall">${sqOpts(D.rally.map((v, i) => [i + 1, `${i + 1}-й`]), +st.hall)}</select></label>${num("plus", "Бонусы к рейду", "0")}</div>` : st.from === "hand" ? num("size", "Мест в рейде", fmt(R.rally)) : ""}
       ${num("lead", "Марш лидера", fmt(R.march))}
       <h2>${icon("helmet")}Участники</h2>
@@ -46,11 +46,13 @@ CALC_VIEWS.raid = body => {
       ${st.mode === "even" ? `<div class="se-2">${num("men", "Сколько человек", "8")}${num("avg", "Марш каждого", fmt(R.march))}</div>`
         : `<label class="fl">Марши, тысяч юнитов<input type="text" inputmode="numeric" data-r="list" value="${esc(st.list)}" placeholder="250 180 320 150"></label>`}
       <label class="fl">Их войска<select data-r="like">${sqOpts(RAID_LIKE, +st.like)}</select></label>
-      <h2>${icon("swords")}Цель</h2>
+      <details class="opt" ${st.o ? "open" : ""}><summary>Хватит ли сил на цель</summary><div class="stack">
       <label class="fl">Кого бьём<select data-r="aim">${sqOpts([["castle", "крепость или объект"], ...(quill.length ? [["quill", "Квиллу"]] : [])], st.aim)}</select></label>
       ${st.aim === "castle" ? `<div class="se-2">${num("foe", "Юнитов у врага", "из разведки")}<label class="fl">Его войска<select data-r="foeK">${sqOpts([[2, "вдвое сильнее ваших"], [1.5, "в 1,5 раза сильнее"], [1.2, "чуть сильнее"], [1, "равны вашим"], [.75, "слабее на четверть"], [.5, "вдвое слабее"]], +st.foeK)}</select></label></div>`
-        : `<label class="fl">Уровень Квиллы<select data-r="lv">${sqOpts(quill.map(m => [m[0], `${m[0]}-й`]), +st.lv || quill[0][0])}</select></label>`}`;
+        : `<label class="fl">Уровень Квиллы<select data-r="lv">${sqOpts(quill.map(m => [m[0], `${m[0]}-й`]), +st.lv || quill[0][0])}</select></label>`}</div></details>`;
   }
+
+  root.addEventListener("toggle", e => { if (e.target.matches(".opt")) { st.o = e.target.open ? 1 : 0; store("raid", st); } }, true);
 
   function out() {
     store("raid", st);

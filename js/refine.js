@@ -3,7 +3,7 @@
    Улучшение и звёзды самих реликвий не считаются: опыта материалов и цен «Развития» в таблицах игры нет. */
 "use strict";
 
-CALC_TABS.push(["refine", "Мастерство", "gem", "Руда, звёзды, бонус", undefined, "Магическая Руда"]);
+CALC_TABS.push(["refine", "Мастерство", "gem", "Сколько Магической Руды нужно до цели", undefined, "Магическая Руда"]);
 
 // чем меряется условие «N вещей не ниже X★» у каждого вида
 const REF_UNIT = { 1: ["часть", "части", "частей"], 2: ["самоцвет", "самоцвета", "самоцветов"], 3: ["кристалл", "кристалла", "кристаллов"],
@@ -54,6 +54,7 @@ function refineView(body) {
     <div class="card stack" id="rfOut"></div>
   </div>
   <section class="card" id="rfRelics"></section>`;
+  fold($("#rfRelics"), "Реликвии Святой", "какие бонусы дают");
 
   function fillLevels() {
     const [a, b] = lvOf(st.kind), m = maxOf(st.kind);

@@ -3,7 +3,7 @@
    остальное — gaider.gather. Скорость сбора в единицах нагрузки у всех ресурсов одна: 43 200 в час. */
 "use strict";
 
-CALC_TABS.push(["gather", "Сбор ресурсов", "sprout", "Плитки, марши, часы", undefined, "Транспорт"]);
+CALC_TABS.push(["gather", "Сбор ресурсов", "sprout", "Какие плитки брать и сколько войск слать", undefined, "Транспорт"]);
 
 // таланты на сбор работают и без марша: герой просто должен быть пробуждён
 const GATHER_HERO = [[0, "нет"], [30, "один, 5★ +5: +30%"], [75, "один, 5★ +8: +75%"], [100, "один, 6★ +8: +100%"], [60, "оба, 5★ +5: +60%"], [150, "оба, 5★ +8: +150%"], [200, "оба, 6★ +8: +200%"]];
@@ -44,6 +44,7 @@ CALC_VIEWS.gather = body => {
 
   body.innerHTML = `<div id="gaRoot"><div class="grid2"><div class="card stack" id="gaIn"></div><div class="card stack" id="gaOut"></div></div><section class="card stack" id="gaTile"></section></div>`;
   const root = $("#gaRoot");
+  fold($("#gaTile"), "Сколько войск слать на плитку", "таблица по уровням");
   const num = (k, l, ph) => `<label class="fl">${l}<input type="number" inputmode="numeric" min="0" data-g="${k}" value="${st[k] === "" || st[k] === 0 ? "" : +st[k]}" placeholder="${ph}"></label>`;
 
   function inputs() {
@@ -53,13 +54,14 @@ CALC_VIEWS.gather = body => {
       <h2>${icon("helmet")}Марш на сбор</h2>
       <div class="se-2"><label class="fl">Войска<select data-g="t">${sqOpts([[4, "Транспорт"], [1, "Пехота"], [3, "Стрелки"], [2, "Наездники"]], +st.t)}</select></label><label class="fl">Тир<select data-g="lv">${sqOpts(L.map(a => [a.t, `Т${a.t} — несёт ${a.load}`]), +st.lv)}</select></label></div>
       <div class="se-2">${num("size", "Юнитов в марше", fmt(R ? R.march : 100000))}<label class="fl">Маршей на сборе<select data-g="n">${sqOpts([1, 2, 3, 4, 5, 6].map(n => [n, n]), +st.n)}</select></label></div>
+      <details class="opt" ${st.o ? "open" : ""}><summary>Бонусы и плитки</summary><div class="stack">
       ${R ? `<label class="fl">Откуда бонусы<select data-g="src">${sqOpts([["squad", "из «Моего отряда»"], ["own", "указать здесь"]], st.src)}</select></label>` : ""}
       ${st.src === "own" ? `<label class="fl">Сабина и Арчер<select data-g="hero">${sqOpts(GATHER_HERO, st.hero)}</select></label>
       <label class="fl">Герои 3★ +5 на сбор<select data-g="h3">${sqOpts(GATHER_HERO3, +st.h3)}</select></label>` : ""}
       <label class="fl">Ускорение сбора<select data-g="item">${sqOpts([[0, "нет"], [50, "включено: +50%"]], +st.item)}</select></label>
       ${st.src === "own" ? `<div class="se-2">${num("sp", "Исследования, сбор %", trim(GATHER.tech(st.k)))}${num("ld", "Нагрузка, %", trim(GATHER.tech("load") + (+st.t === 4 ? GATHER.tech("tload") : 0)))}</div>` : ""}
       <div class="se-2"><label class="fl">Старшая плитка рядом<select data-g="top">${sqOpts(E.tiles.food.map((_, i) => [i + 1, `${i + 1}-й уровень`]), +st.top)}</select></label><label class="fl">Заходите в игру<select data-g="every">${sqOpts([[2, "каждые 2 часа"], [4, "каждые 4 часа"], [8, "каждые 8 часов"], [12, "дважды в день"], [24, "раз в день"]], +st.every)}</select></label></div>
-      <p class="hint">${st.src === "own" ? "Пустые бонусы берутся из «Моих исследований» и Технологий Альянса. Точные — в игре, кнопка «Мои Хар-ки»." : `В отряде: сбор ${RES_KEYS.map(k => `${resName(k)} +${trim(fromSq(k))}%`).join(", ")}; нагрузка +${trim(fromSq("load"))}%.`}</p>`;
+      <p class="hint">${st.src === "own" ? "Пустые бонусы берутся из «Моих исследований» и Технологий Альянса. Точные — в игре, кнопка «Мои Хар-ки»." : `В отряде: сбор ${RES_KEYS.map(k => `${resName(k)} +${trim(fromSq(k))}%`).join(", ")}; нагрузка +${trim(fromSq("load"))}%.`}</p></div></details>`;
   }
 
   const speed = k => (+st.item || 0) + (st.src === "squad" ? fromSq(k) : (st.sp === "" ? GATHER.tech(k) : +st.sp || 0) + st.hero + (+st.h3 || 0));
@@ -93,6 +95,7 @@ CALC_VIEWS.gather = body => {
   }
 
   const STR = ["src", "k"], KEEP = ["sp", "ld"];
+  root.addEventListener("toggle", e => { if (e.target.matches(".opt")) { st.o = e.target.open ? 1 : 0; store("gather", st); } }, true);
   root.oninput = e => {
     const t = e.target;
     if (t.dataset.need) { const v = parseAmount(t.value); if (isNaN(v)) return; const k = t.dataset.need; res.need[k] = v ? String((parseAmount(res.have[k]) || 0) + v) : ""; store("res", Object.assign(store("res") || {}, { need: res.need, have: res.have })); }

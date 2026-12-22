@@ -214,16 +214,23 @@ function mdRender(md) {
   return mdBlocks(md).map(b => b.k === "h" ? `<h${Math.min(b.lv, 3)}>${iconize(mdInline(b.s))}</h${Math.min(b.lv, 3)}>` : blockHtml(b, false)).join("\n");
 }
 
-/* Открыть гайд из другой страницы (кнопка «Гайд» в событиях): slug гайда и, если есть, раздел. */
-let GUIDE_OPEN = null, GUIDE_PENDING = null;
+/* Открыть гайд: slug и, если есть, раздел. У каждого гайда свой адрес — #guides/<slug>. */
+let GUIDE_SEC = "";
 function gotoGuide(slug, sec) {
-  if (GUIDE_OPEN) { location.hash = "guides"; setTimeout(() => GUIDE_OPEN(slug, sec), 60); }
-  else { GUIDE_PENDING = { slug, sec }; location.hash = "guides"; }
+  const h = "#guides/" + encodeURIComponent(slug);
+  GUIDE_SEC = sec || "";
+  if (location.hash === h) { PAGES.guides.show(); if (!sec) window.scrollTo(0, 0); }
+  else location.hash = h;
 }
 
 const plainText = md => md.replace(/<!--.*?-->/g, "").replace(/[*`_]|\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\s+/g, " ");
 
 PAGES.guides = {
+  slug: "",
+  tab(s) {
+    try { this.slug = decodeURIComponent(s); } catch (e) { this.slug = s; }
+    if (this.inited && this.show) this.show();
+  },
   init() {
     const body = $("#guidesBody");
     const G = DATA.guides;
@@ -244,45 +251,32 @@ PAGES.guides = {
     const sections = {};
     G.forEach((g, i) => { (sections[secOf(g)] = sections[secOf(g)] || []).push(i); });
     const secIcon = s => ICON_MAP.section[s] || "book";
-    // обложки разделов (свой арт, img/art-cat-*.jpg)
-    const SEC_ART = { "Новичкам": "newbie", "Развитие": "dev", "События": "events", "Война": "war", "Режимы": "modes" };
-    const secArt = s => (SEC_ART[s] ? `img/art-cat-${SEC_ART[s]}.jpg` : "");
-    const secThumb = s => (secArt(s) ? `<img class="cthumb" src="${secArt(s)}" alt="" loading="lazy">` : icon(secIcon(s)));
     // аннотация: первый абзац после заголовка, без разметки
     const excerpt = md => plainText(md.replace(/\r/g, "").split(/\n\s*\n/).map(p => p.trim())
       .find(p => p && !/^(#|\||>|[-*]\s|\d+\.|<!--)/.test(p)) || "");
-    const minutes = md => Math.max(1, Math.round(plainText(md).split(/\s+/).length / 170));
-    const nSecs = md => (md.match(/^## /gm) || []).length;
     const gIcon = (g, cls) => { const t = guideIcon(g); return t ? gameImg(t, cls) : icon(secIcon(secOf(g))); };
-    let filter = store("guideSec") || "";
+    let filter = store("guideSec") || "", query = "";
     if (filter && !sections[filter]) filter = "";
 
-    function card(i) {
-      const g = G[i], t = guideIcon(g);
-      return `<button type="button" class="gcard" data-i="${i}">
-        ${t ? `<img class="gbg" src="${t.src}" alt="" loading="lazy">` : icon(secIcon(secOf(g)), "gi")}
-        <span class="gch">${gIcon(g)}</span>
-        <span class="gt">${esc(g.title)}</span>
-        <span class="ge">${esc(excerpt(g.md))}</span>
-        <span class="gm">${icon("clock")}${minutes(g.md)} мин<span class="dot"></span>${nSecs(g.md)} разд.</span></button>`;
-    }
+    const card = i => `<button type="button" class="lk" data-i="${i}"><span class="pic">${gIcon(G[i])}</span><span><b>${esc(G[i].title)}</b><small class="cut">${esc(excerpt(G[i].md))}</small></span></button>`;
 
     function index(q) {
+      query = q;
       q = norm(q || "").trim();
-      const blocks = Object.entries(sections).filter(([s]) => !filter || s === filter).map(([s, idx]) => {
-        const list = idx.filter(i => !q || norm(G[i].title + " " + G[i].md).includes(q));
-        if (!list.length) return "";
-        return `<section class="gsec"><h2 class="gsec-h${secArt(s) ? " art" : ""}">${secArt(s) ? `<img class="sec-art" src="${secArt(s)}" alt="" loading="lazy">` : ""}<span class="badge">${icon(secIcon(s))}</span>${esc(s)}
-          <small>${list.length}</small></h2><div class="gcards">${list.map(card).join("")}</div></section>`;
+      // точнее — выше: сначала совпавшие по названию
+      const blocks = Object.entries(sections).filter(([s]) => q || !filter || s === filter).map(([s, idx]) => {
+        const list = idx.filter(i => !q || norm(G[i].title + " " + G[i].md).includes(q)).sort((a, b) => (q ? norm(G[b].title).includes(q) - norm(G[a].title).includes(q) : 0));
+        return list.length ? `<section class="lgrp"><h2>${esc(s)}</h2><div class="lnks">${list.map(card).join("")}</div></section>` : "";
       }).join("");
-      $("#gList").innerHTML = blocks || `<p class="empty">Ничего не найдено</p>`;
+      $("#gList").innerHTML = blocks || `<p class="empty">Ничего не найдено. Попробуйте одно слово: «яшма», «госпиталь».</p>`;
     }
 
     function showIndex() {
-      const chips = [["", "Все", "book", G.length], ...Object.keys(sections).map(s => [s, s, secIcon(s), sections[s].length])];
-      body.innerHTML = `<div class="gtools"><input type="search" id="gQ" placeholder="Поиск по гайдам: обсидиан, яшма, ускорения…"></div>
-        <div class="gfilter" role="tablist">${chips.map(([v, l, ic, n]) =>
-          `<button type="button" role="tab" data-sec="${esc(v)}" aria-selected="${v === filter}">${v ? secThumb(v) : icon(ic)}${esc(l)}<small>${n}</small></button>`).join("")}</div>
+      const chips = [["", "Все"], ...Object.keys(sections).map(s => [s, s])];
+      $("#page-guides").classList.remove("reading");
+      body.innerHTML = `<div class="gtools"><input type="search" id="gQ" value="${esc(query)}" placeholder="Найти гайд: обсидиан, яшма, ускорения…"></div>
+        <div class="gfilter" role="tablist">${chips.map(([v, l]) =>
+          `<button type="button" role="tab" data-sec="${esc(v)}" aria-selected="${v === filter}">${esc(l)}</button>`).join("")}</div>
         <div id="gList"></div>`;
       $("#gQ").oninput = e => index(e.target.value);
       $(".gfilter").onclick = e => {
@@ -293,34 +287,24 @@ PAGES.guides = {
         $$(".gfilter button").forEach(x => x.setAttribute("aria-selected", x === b));
         index($("#gQ").value);
       };
-      $("#gList").onclick = e => { const b = e.target.closest("[data-i]"); if (b) open(+b.dataset.i); };
-      index("");
+      $("#gList").onclick = e => { const b = e.target.closest("[data-i]"); if (b) gotoGuide(G[+b.dataset.i].slug); };
+      index(query);
     }
 
     let spy = null;
     function open(i) {
       const g = G[i], s = secOf(g), P = guideParts(g);
       store("guide", g.slug);
-      const keyIcons = termStats(g.md).filter(x => x.n >= 2 && (!guideIcon(g) || x.t.k !== guideIcon(g).k))
-        .sort((a, b) => b.n - a.n).slice(0, 6);
       const secBtn = (x, j) => `<button type="button" data-s="${j}"><span class="ob">${x.badge}</span><span>${x.head}</span></button>`;
       const prev = G[i - 1], next = G[i + 1];
       const pn = (j, dir) => G[j] ? `<button type="button" class="pn-b ${dir}" data-i="${j}">
           <span class="pn-l">${dir === "prev" ? `${icon("back")}Назад` : `Дальше${icon("arrow")}`}</span>
           <span class="pn-t">${gIcon(G[j])}${esc(G[j].title)}</span></button>` : "<span></span>";
-      body.innerHTML = `<div class="gtools"><button class="btn" id="gBack">${icon("back")}Все гайды</button>
-          <span class="eyebrow">${icon(secIcon(s))}${esc(s)}</span></div>
+      body.innerHTML = `<button type="button" class="back" id="gBack">${icon("back")}Все гайды</button>
         <div class="reader">
           <article class="guide md">
-            <header class="ghero">${secArt(s) ? `<img class="gh-art" src="${secArt(s)}" alt="">` : ""}
-              <div class="gh-ic">${gIcon(g, "big")}</div>
-              <div class="gh-b">
-                <h1>${mdInline(P.title)}</h1>
-                ${P.lead ? `<p class="gh-lead">${iconize(mdInline(P.lead))}</p>` : ""}
-                <div class="gh-meta"><span>${icon("clock")}${minutes(g.md)} мин чтения</span><span>${icon("book")}${P.secs.length} разделов</span></div>
-              </div>
-              ${keyIcons.length ? `<div class="kicons"><span class="kl">В гайде</span>${keyIcons.map(x =>
-                `<span class="kc">${gameImg(x.t)}${esc(x.t.t)}</span>`).join("")}</div>` : ""}
+            <header class="ghero"><div class="gh-ic">${gIcon(g, "big")}</div>
+              <div class="gh-b"><h1>${mdInline(P.title)}</h1>${P.lead ? `<p class="gh-lead">${iconize(mdInline(P.lead))}</p>` : ""}</div>
             </header>
             ${P.secs.length > 2 ? `<nav class="otoc-m" aria-label="Разделы гайда">${P.secs.map(secBtn).join("")}</nav>` : ""}
             ${P.pre ? `<section class="gs">${P.pre}</section>` : ""}
@@ -330,14 +314,11 @@ PAGES.guides = {
           </article>
           <aside class="gside">
             ${P.secs.length > 1 ? `<div class="card otoc"><div class="sec">На странице</div><nav id="gOtoc">${P.secs.map(secBtn).join("")}</nav></div>` : ""}
-            <div class="card toc"><div class="sec">${icon(secIcon(s))}${esc(s)}</div>
-              <div id="gToc">${sections[s].map(j => `<button type="button" data-i="${j}" aria-current="${j === i}">${gIcon(G[j])}<span>${esc(G[j].title)}</span></button>`).join("")}</div>
-            </div>
           </aside>
         </div>`;
-      $("#gBack").onclick = showIndex;
-      const goGuide = e => { const b = e.target.closest("[data-i]"); if (b) open(+b.dataset.i); };
-      $("#gToc").onclick = goGuide;
+      $("#page-guides").classList.add("reading");       // без заголовка страницы и вкладок: у гайда свой заголовок
+      $("#gBack").onclick = () => { location.hash = "guides"; };
+      const goGuide = e => { const b = e.target.closest("[data-i]"); if (b) gotoGuide(G[+b.dataset.i].slug); };
       $(".pn").onclick = goGuide;
       const goSec = e => {
         const b = e.target.closest("[data-s]");
@@ -361,19 +342,18 @@ PAGES.guides = {
         }, { rootMargin: "-20% 0px -70% 0px" });
         $$(".gs[id]").forEach(n => spy.observe(n));
       }
-      $("#page-guides").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    GUIDE_OPEN = (slug, sec) => {
-      const i = G.findIndex(g => g.slug === slug);
-      if (i < 0) return;
+    this.show = () => {
+      const i = this.slug ? G.findIndex(g => g.slug === this.slug) : -1, sec = GUIDE_SEC;
+      GUIDE_SEC = "";
+      if (i < 0) return showIndex();
       open(i);
       if (!sec) return;
       const want = norm(sec);
       const h = $$(".guide .gs[id] > h2").find(x => norm(x.textContent).includes(want) || want.includes(norm(x.textContent).trim()));
       if (h) setTimeout(() => h.parentElement.scrollIntoView({ behavior: "smooth", block: "start" }), 450);
     };
-    showIndex();
-    if (GUIDE_PENDING) { const p = GUIDE_PENDING; GUIDE_PENDING = null; setTimeout(() => GUIDE_OPEN(p.slug, p.sec), 60); }
+    this.show();
   },
 };

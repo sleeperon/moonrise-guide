@@ -3,7 +3,7 @@
 "use strict";
 
 const SEARCH_KINDS = {
-  page: "Страницы", calc: "Калькуляторы", guide: "Гайды", sec: "Разделы гайдов", hero: "Герои", ev: "События",
+  page: "Страницы", calc: "Расчёты", guide: "Гайды", sec: "Разделы гайдов", hero: "Герои", ev: "События",
   bld: "Здания", tech: "Исследования", army: "Войска", item: "Предметы",
 };
 const SEARCH_LIMIT = { item: 8, sec: 6, guide: 6 };
@@ -21,23 +21,16 @@ function searchPlain(md) {
 
 /* переходы: калькулятор (с передачей), вкладка Справочника (с фильтром) */
 function searchGoPage(page) {
-  location.hash = page;
-  setTimeout(() => { const s = $("#page-" + page); if (s) s.scrollIntoView({ block: "start" }); }, 40);
+  if (location.hash === "#" + page) window.scrollTo(0, 0);
+  else location.hash = page;
 }
 function searchCalc(id, ho) {
-  CALC.tab = id;
-  store("calcTab", id);
-  if (PAGES.calc.inited) CALC.go(id, ho); else CALC.handoff = ho || null;
-  searchGoPage("calc");
+  CALC.go(id, ho);
 }
 function searchRef(tab, key, patch) {
   store(key, Object.assign(store(key) || {}, patch));
-  store("refTab", tab);
-  if (PAGES.ref.inited) {
-    $$("#refTabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.id === tab)));
-    REF_VIEWS[tab]($("#refBody"));
-  }
-  searchGoPage("ref");
+  if (location.hash === "#ref-" + tab && PAGES.ref.inited) { REF_VIEWS[tab]($("#refBody")); window.scrollTo(0, 0); }
+  else location.hash = "ref-" + tab;
 }
 
 // слова, по которым ищут калькулятор, если их нет в названии
@@ -58,7 +51,7 @@ function searchIndex() {
 
   if (DATA.squad) {
     add("page", "Отряд", "Сборка марша: герои, Дух, снаряжение, обереги — и против кого он лучше", icon("swords"), () => searchGoPage("squad"), "калькулятор отряда сетап марш атака защита статы бой соперник сила облик облики скин скины");
-    [1, 2, 3, 4].forEach(t => add("page", `Сетап: ${t === 4 ? "сбор" : SQ_T[t].toLowerCase()}`, "Лучший отряд на максимуме прокачки", tImg(SQ_T[t], "ch") || icon("star"),
+    [1, 2, 3, 4].forEach(t => add("page", `Лучший отряд: ${t === 4 ? "сбор" : SQ_T[t].toLowerCase()}`, "Лучший отряд на максимуме прокачки", tImg(SQ_T[t], "ch") || icon("star"),
       () => { store("setupT", t); if (PAGES.setups.inited) { const b = $(`#setupsTabs [data-id="${t}"]`); if (b) b.click(); } searchGoPage("setups"); }, "сетапы максимум лучшие герои состав"));
   }
   CALC_TABS.forEach(([id, t, ic, d, , imgT]) => add("calc", t, d, (imgT && tImg(imgT, "ch")) || icon(ic || "star"), () => searchCalc(id), SEARCH_WORDS[id] || (id === "hunt" ? "квилла квиллы куры Падшие монстр рейд лесенка баг-отряд Адское Пламя тиры состав марша" : id === "shop" ? "магазин магазины обмен купить алмазы монеты выгодно медали испытаний где взять Обол Стикса" : id === "season" ? "сезон поход пылающий души предков душа трансуран фрагменты разрушение плацдарм" : id === "ally" ? "альянс клан вклад вклады честь технологии навыки альянса расширение" : id === "tower" ? "башня испытание испытания медали этаж уровень стражи финальная битва" : id === "stock" ? "рюкзак запас усилители осколки модификаторы потратить прокачать" : "")));
@@ -78,7 +71,7 @@ function searchIndex() {
   ((DATA.events && DATA.events.cyclic) || []).forEach(e => evs.set(e.name, { desc: e.desc, cal: true }));
   ((DATA.events && DATA.events.snapshot && DATA.events.snapshot.items) || []).forEach(e => evs.set(e.name, Object.assign(evs.get(e.name) || {}, { cal: true })));
   ((DATA.score && DATA.score.events) || []).forEach(e => evs.set(e.n, Object.assign(evs.get(e.n) || {}, { score: e.id })));
-  evs.forEach((v, n) => add("ev", n, v.cal ? "Расписание и подсказки" : "Очки события — калькулятор",
+  evs.forEach((v, n) => add("ev", n, v.cal ? "Расписание и подсказки" : "Посчитать очки",
     gimg("ev", n, "ch") || icon("calendar"),
     () => v.cal ? searchGoPage("events") : searchCalc("score", { score: { ev: v.score, stage: 0 } }), v.desc));
   (DATA.buildings || []).filter(b => !b.aux).forEach(b => add("bld", b.n, "Стройка: уровни, ресурсы, время", gimg("bld", b.id, "ch") || icon("castle"),

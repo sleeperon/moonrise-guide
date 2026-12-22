@@ -3,7 +3,7 @@
    что на странице «Что брать в магазинах». Настройки — gaider.boxes: {g: группа, id, n: сколько сундуков}. */
 "use strict";
 
-CALC_TABS.push(["boxes", "Что внутри сундуков", "gem", "Шансы и что выбирать", undefined, "Карта выбора Героя (5★)"]);
+CALC_TABS.push(["boxes", "Сундуки", "gem", "Что внутри и какие шансы", undefined, "Карта выбора Героя (5★)"]);
 
 const BOX_TIP = {
   hero: "Берите фрагменты героя, которого уже качаете: недособранный герой не усиливает.",
@@ -28,6 +28,7 @@ CALC_VIEWS.boxes = body => {
 
   body.innerHTML = `<div id="bxRoot"><div class="grid2"><div class="card stack" id="bxIn"></div><div class="card stack" id="bxOut"></div></div><section class="card stack" id="bxAll"></section></div>`;
   const root = $("#bxRoot");
+  fold($("#bxAll"), "Сравнить похожие сундуки", "от самых ценных");
 
   function inputs() {
     const L = inG(); if (!L.some(b => b.id === +st.id)) st.id = (L[0] || {}).id;

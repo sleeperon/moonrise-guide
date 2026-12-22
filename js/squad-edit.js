@@ -53,7 +53,7 @@ const SQE = {
       const man = (SQ.D().heroes[h.id].man || [])[h.f];
       head = `<div class="sq-cur fac-${FAC_N[H.fac] || 0}">${sqFace(h.id, "big")}<div><b>${esc(H.n)}</b><small>${esc(H.cls)} · ${esc(H.fac)}</small>
           <div class="sq-form">${this.f("Звёзды и Пробуждение", `<select data-e="hero.${i}.f">${this.formOpts(h.id, h.f)}</select>`)}
-          ${lines.length ? this.f("Способности", this.sel(`hero.${i}.dep`, [...(h.nd ? [[1, "мои, из калькулятора"]] : []), [0, "не изучены"], [2, "узлы до +2"], [3, "узлы до +3"], [4, "узлы до +4"], [5, "всё дерево"]], h.nd ? 1 : h.dep || 0),
+          ${lines.length ? this.f("Способности", this.sel(`hero.${i}.dep`, [...(h.nd ? [[1, "мои, из расчёта"]] : []), [0, "не изучены"], [2, "узлы до +2"], [3, "узлы до +3"], [4, "узлы до +4"], [5, "всё дерево"]], h.nd ? 1 : h.dep || 0),
             lines.map(l => (SQ.D().lines[l] || {}).n).filter(Boolean).join(", ")) : ""}</div>
           ${this.adds(st, t)}${man ? `<p class="hint">Тактический Манёвр — ${fmt(man)}% урона.</p>` : ""}
           <div class="sq-act"><button type="button" class="btn ghost s" data-ea="heroAll:${i}">Такое же Пробуждение всем</button><button type="button" class="btn ghost s" data-ea="heroDel:${i}">Убрать</button></div></div></div>`;
@@ -161,7 +161,7 @@ const SQE = {
       return `<div class="sq-c${lv ? " own" : ""}">${imgs[i] || icon("star")}<span><b>${esc(k[1])}</b><small>${lv ? `${k[0] === 5 ? "Урон и Снижение урона" : "Атака, Защита, ОЗ"} ${sqPct(k[3][lv][0], 1)}` : "нет"}</small>
         ${ok && !ok[0] ? `<small class="bad">нужно ${ok[2]} ${plural(ok[2], "вещь", "вещи", "вещей")} ${ok[3]}★, в отряде ${ok[1]}</small>` : ""}</span>
         <div class="sq-ctl">${this.sel("ref." + i, sqRange(0, max, v => (v ? v + " ур." : "нет")), lv)}</div></div>`; }).join("")}</div>
-      <p class="hint">Сколько стоит каждый уровень — во вкладке «Мастерство» калькулятора.</p>` };
+      <p class="hint">Сколько стоит каждый уровень — в расчёте «Мастерство».</p>` };
   },
 
   /* ---------- обереги, герои Развития, связи ---------- */
@@ -270,7 +270,7 @@ const SQE = {
   /* ---------- из «Моего аккаунта» и по ссылке ---------- */
   acc(S) {
     const A = SQP.account(S), ok = A.filter(x => x.val).length;
-    return { t: "Из моего аккаунта", ic: "castle", h: `<div class="sq-act">${ok ? `<button type="button" class="btn s" data-ea="accPut">${icon("down")}Подставить в отряд</button>` : `<p class="hint">В калькуляторах пока ничего не указано. Начните со зданий и исследований.</p>`}</div>
+    return { t: "Из моего аккаунта", ic: "castle", h: `<div class="sq-act">${ok ? `<button type="button" class="btn s" data-ea="accPut">${icon("down")}Подставить в отряд</button>` : `<p class="hint">В расчётах пока ничего не указано. Начните со зданий и исследований.</p>`}</div>
       <div class="sq-cells">${A.map(x => `<div class="sq-c${x.val ? " own" : ""}">${x.img}<span><b>${x.n}</b><small>${x.val ? esc(x.val) : "не указано"}</small></span>
         <div class="sq-ctl"><button type="button" class="btn ghost s" data-ea="go:${x.go}">${x.val ? "Изменить" : "Указать"}</button></div></div>`).join("")}</div>
       <p class="hint">Герои, Дух, вещи и обереги сайт не знает — их выберите плитками на странице. Остальное в отряде не изменится.</p>` };

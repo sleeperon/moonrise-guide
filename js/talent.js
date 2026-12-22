@@ -3,7 +3,7 @@
    Данные — data/grow.json → talent (grow_data.py). Настройки и запасы — в браузере (gaider.talent). */
 "use strict";
 
-CALC_TABS.push(["talent", "Способности", "crown", "Очки на ветку героя", undefined, "Очки Способностей"]);
+CALC_TABS.push(["talent", "Способности героев", "crown", "Сколько Очков уйдёт на ветку", undefined, "Очки Способностей"]);
 
 const TAL_PTS = 622000;            // Очки Способностей; Элитные — 622000 + цвет героя (1–5)
 const TAL_REFUND = 0.8;            // Свиток Сброса возвращает 80% обычных Очков и все Элитные
@@ -214,10 +214,7 @@ CALC_VIEWS.talent = talentView;
 /* открыть калькулятор Способностей на герое и ветке (из Справочника) */
 function talOpenCalc(hero, line) {
   const ho = { talent: { hero: +hero, line: +line || null } };
-  CALC.tab = "talent";
-  store("calcTab", "talent");
-  if (PAGES.calc.inited) CALC.go("talent", ho); else CALC.handoff = ho;
-  location.hash = "calc";
+  CALC.go("talent", ho);
 }
 
 /* блок «Способности» в карточке героя: три ветки, главные бонусы всей ветки, кнопка расчёта */

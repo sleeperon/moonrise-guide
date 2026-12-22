@@ -3,7 +3,7 @@
    Настройки — gaider.ally: {goal: "p:…" или id, lv, men, per, have: {id: ур.}, tab}. */
 "use strict";
 
-CALC_TABS.push(["ally", "Технологии Альянса", "banner", "Вклады, сроки, порядок", undefined, "Подарок Альянса"]);
+CALC_TABS.push(["ally", "Технологии Альянса", "banner", "Сколько вкладов и дней нужно клану", undefined, "Подарок Альянса"]);
 
 const ALLY_MULT = 2.22;
 // готовые цели: [код, название, что даёт, [[технология, уровень]…]]
@@ -68,6 +68,7 @@ CALC_VIEWS.ally = function allyView(body) {
     <section class="card" id="alAll"></section>
     <section class="card" id="alHave"></section></div>`;
   const root = $("#alRoot");
+  fold($("#alHave"), "Что клан уже изучил", "отметьте, чтобы срок стал точнее");
   const goals = () => { const p = preset(); return p ? p[3] : [[+st.goal, Math.min(+st.lv || 1, ALLY.T(st.goal)[5].length)]]; };
   const perDay = () => Math.max(1, Math.min(100, +st.men || 1)) * Math.max(1, Math.min(48, +st.per || 1));
 

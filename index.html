@@ -6,14 +6,14 @@
 <title>Гайдер Moonrise</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Неофициальный клановый гайдер по Myths of Moonrise: калькуляторы стройки, исследований и войск, сборка отряда и лучшие сетапы, справочник и гайды.">
-<meta name="theme-color" content="#131630">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="img/art-emblem.jpg">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="img/art-app-180.jpg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Гайдер">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>
 /* данные запрашиваем сразу, не дожидаясь стилей, шрифтов и скриптов; забирает их loadData() в js/core.js */
 var DATA_EARLY = {};
@@ -23,156 +23,69 @@ if (location.protocol !== "file:") "meta buildings techs armies heroes items gui
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700;800&family=Nunito:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<!-- силуэт ночной крепости для баннеров (своя иллюстрация) -->
-<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
-  <symbol id="skyline" viewBox="0 0 1200 120" preserveAspectRatio="xMidYMax slice">
-    <path fill="#3a3290" fill-opacity=".55" d="M0 120V72l70-16 60 10 70-24 80 20 70-14 90 22 60-12 80 16 70-28 80 20 90-18 70 14 80-16 90 18 80-12 60 8v50z"/>
-    <path fill="#211e4a" d="M0 120V92c120-14 240-16 360-6s230 10 340-4 260-12 500 4v34z"/>
-    <g fill="#080918">
-      <path d="M40 104l14-30 14 30zM70 106l11-24 11 24zM96 104l13-28 13 28z"/>
-      <rect x="850" y="84" width="220" height="40"/>
-      <path d="M850 84v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8h10v-8h10v8z"/>
-      <rect x="882" y="62" width="30" height="40"/><path d="M878 62l19-22 19 22z"/>
-      <rect x="932" y="40" width="58" height="60"/><path d="M926 40l35-38 35 38z"/>
-      <rect x="1006" y="58" width="34" height="44"/><path d="M1002 58l21-26 21 26z"/>
-    </g>
-    <g fill="#f3c969">
-      <rect x="954" y="56" width="5" height="8" rx="1"/><rect x="964" y="56" width="5" height="8" rx="1"/>
-      <rect x="958" y="74" width="7" height="10" rx="1" fill-opacity=".8"/>
-      <rect x="894" y="74" width="5" height="7" rx="1" fill-opacity=".7"/>
-      <rect x="1020" y="70" width="5" height="7" rx="1" fill-opacity=".75"/>
-    </g>
-  </symbol>
-</svg>
-
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#home" title="На главную"><img class="emb" src="img/art-emblem.jpg" alt=""><b>Гайдер</b><small id="clanName">Myths of Moonrise</small></a>
     <nav class="nav" aria-label="Разделы">
-      <a href="#calc" data-page="calc" data-ic="hourglass">Калькуляторы</a>
+      <a href="#home" data-page="home" data-ic="castle">Главная</a>
+      <a href="#calc" data-page="calc" data-ic="hourglass">Расчёты</a>
       <a href="#squad" data-page="squad" data-ic="swords">Отряд</a>
-      <a href="#setups" data-page="setups" data-ic="star">Сетапы</a>
-      <a href="#ref" data-page="ref" data-ic="crown">Справочник</a>
-      <a href="#guides" data-page="guides" data-ic="book">Гайды</a>
       <a href="#events" data-page="events" data-ic="calendar">События</a>
+      <a href="#guides" data-page="guides" data-ic="book">Гайды</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
   <section id="page-home" data-page="home">
-    <div class="banner">
-      <div class="art" style="background-image:url('img/art-cat-newbie.jpg')"></div>
-      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
-      <div class="inner">
-        <span class="eyebrow" data-ic="star">Гайдер клана</span>
-        <h1>С чего начать</h1>
-        <p class="lead">Три ответа — и сайт покажет, что делать дальше.</p>
-      </div>
-    </div>
+    <div class="ph"><h1>Что делать дальше</h1></div>
     <div id="homeBody"><p class="loading">Загружаю данные…</p></div>
   </section>
 
   <section id="page-calc" data-page="calc" hidden>
-    <div class="banner">
-      <div class="art" style="background-image:url('img/art-calc.jpg')"></div>
-      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
-      <div class="inner">
-        <span class="eyebrow" data-ic="hourglass">Счёты Владыки</span>
-        <h1>Калькуляторы</h1>
-        <p class="lead">Ресурсы, время и ускорения — точно по данным игры.</p>
-        <div class="facts" id="calcFacts"></div>
-      </div>
-    </div>
-    <div class="card" id="calcPick"></div>
-    <div class="tiles" role="tablist" id="calcTabs"></div>
+    <div id="calcHead"></div>
     <div id="calcBody"><p class="loading">Загружаю данные…</p></div>
   </section>
 
   <section id="page-squad" data-page="squad" hidden>
-    <div class="banner">
-      <div class="art" style="background-image:url('img/art-cat-war.jpg')"></div>
-      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
-      <div class="inner">
-        <span class="eyebrow" data-ic="swords">Зал Войны</span>
-        <h1>Отряд</h1>
-        <p class="lead">Соберите марш целиком и узнайте, на что он способен.</p>
-        <div class="facts" id="squadFacts"></div>
-      </div>
-    </div>
+    <div class="ph"><h1>Мой отряд</h1><p class="lead">Отметьте, что у вас есть, — сайт покажет силу марша и что усилить первым.</p></div>
+    <nav class="sub" data-sub="squad" aria-label="Отряд"></nav>
     <div id="squadBody"><p class="loading">Загружаю данные…</p></div>
   </section>
 
   <section id="page-setups" data-page="setups" hidden>
-    <div class="banner">
-      <div class="art" style="background-image:url('img/art-cat-modes.jpg')"></div>
-      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
-      <div class="inner">
-        <span class="eyebrow" data-ic="star">Предел силы</span>
-        <h1>Сетапы</h1>
-        <p class="lead">Лучшие отряды на максимуме прокачки — для каждого рода войск.</p>
-        <div class="facts" id="setupsFacts"></div>
-      </div>
-    </div>
+    <div class="ph"><h1>Лучшие отряды</h1><p class="lead">К чему идти: самый сильный состав для каждого рода войск.</p></div>
+    <nav class="sub" data-sub="squad" aria-label="Отряд"></nav>
     <div class="tiles" role="tablist" id="setupsTabs"></div>
     <div id="setupsBody"><p class="loading">Загружаю данные…</p></div>
   </section>
 
-  <section id="page-ref" data-page="ref" hidden>
-    <div class="banner">
-      <div class="art" style="background-image:url('img/art-ref.jpg')"></div>
-      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
-      <div class="inner">
-        <span class="eyebrow" data-ic="crown">Архив крепости</span>
-        <h1>Справочник</h1>
-        <p class="lead">Герои, предметы, здания и войска.</p>
-        <div class="facts" id="refFacts"></div>
-      </div>
-    </div>
-    <div class="tiles" role="tablist" id="refTabs"></div>
-    <div id="refBody"><p class="loading">Загружаю данные…</p></div>
-  </section>
-
   <section id="page-guides" data-page="guides" hidden>
-    <div class="banner">
-      <div class="art" style="background-image:url('img/art-guides.jpg')"></div>
-      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
-      <div class="inner">
-        <span class="eyebrow" data-ic="book">Летопись клана</span>
-        <h1>Гайды</h1>
-        <p class="lead">Опыт клана: как начать, расти и побеждать.</p>
-        <div class="facts" id="guideFacts"></div>
-      </div>
-    </div>
+    <div class="ph"><h1>Гайды</h1></div>
+    <nav class="sub" data-sub="guides" aria-label="Гайды и справочник"></nav>
     <div id="guidesBody"><p class="loading">Загружаю гайды…</p></div>
   </section>
 
+  <section id="page-ref" data-page="ref" hidden>
+    <div class="ph"><h1 id="refTitle">Герои</h1></div>
+    <nav class="sub" data-sub="guides" aria-label="Гайды и справочник"></nav>
+    <div id="refBody"><p class="loading">Загружаю данные…</p></div>
+  </section>
+
   <section id="page-events" data-page="events" hidden>
-    <div class="banner">
-      <div class="art" style="background-image:url('img/art-events.jpg')"></div>
-      <svg class="skyline" aria-hidden="true"><use href="#skyline"></use></svg>
-      <div class="inner">
-        <span class="eyebrow" data-ic="calendar">Часы дозора</span>
-        <h1>События</h1>
-        <p class="lead">Что идёт сейчас и что скоро начнётся.</p>
-        <div class="facts" id="eventFacts"></div>
-      </div>
-    </div>
+    <div class="ph"><h1>События</h1></div>
     <div id="eventsBody"><p class="loading">Загружаю расписание…</p></div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <img class="emb" src="img/art-emblem.jpg" alt="">
-    <div>
-      <p><b>Неофициальный фан-сайт клана.</b> Названия и иконки — из файлов игры, права у их владельцев. Иллюстрации нарисованы для сайта.</p>
-      <p id="dataInfo">Данные: —</p>
-    </div>
+    <p>Фан-сайт клана по игре Myths of Moonrise. Названия и иконки принадлежат их владельцам.</p>
+    <p id="dataInfo"></p>
   </div>
 </footer>
 

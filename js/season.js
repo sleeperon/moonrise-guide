@@ -3,7 +3,7 @@
    Настройки — gaider.season: {t: тип Души, q: класс, lv, to, st, sto, have, goal, glv, tech: {id: ур.}}. */
 "use strict";
 
-CALC_TABS.push(["season", "Пылающий Поход", "bolt", "Души Предков и технологии", undefined, "Чистая Душа"]);
+CALC_TABS.push(["season", "Пылающий Поход", "bolt", "Души Предков и технологии похода", undefined, "Чистая Душа"]);
 
 const SEAS_Q = { 4: "S", 3: "A", 2: "B", 1: "C" };
 const SEAS_FOR = { 1: "Пехота", 2: "Наездники", 3: "Стрелки", 0: "любые войска", 4: "ломать плацдарм" };
@@ -87,6 +87,7 @@ CALC_VIEWS.season = function seasonView(body) {
     <section class="card" id="seCmp"></section>
     <section class="card" id="seTech"></section></div>`;
   const root = $("#seRoot");
+  fold($("#seCmp"), "Какая Душа сильнее", "сравнить классы и звёзды");
 
   function soul() {
     const t = +st.t, q = +st.q, s = SEASON.soul(t, q), have = Math.max(0, +st.have || 0);

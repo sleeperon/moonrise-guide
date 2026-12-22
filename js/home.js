@@ -1,9 +1,10 @@
 /* Главная «С чего начать»: уровень Дворца, род войск и цель → несколько шагов со ссылками на нужный калькулятор,
-   гайд или страницу; ниже — что идёт в игре сейчас и быстрый доступ к разделам.
+   гайд или страницу; рядом — что идёт в игре сейчас, ниже — самые нужные расчёты.
    Дворец хранится в «Моём городе» (PLAN.setCity), остальное — gaider.home. */
 "use strict";
 
 const HOME_GOALS = { grow: "Быстро расти", fight: "Сильная армия", hunt: "Квиллы и Падшие", event: "События и награды", safe: "Не терять войска", farm: "Больше ресурсов" };
+const HOME_CALC = ["build", "tech", "week", "raid", "shop", "hunt"];      // самые нужные расчёты
 const HOME_TIER = { 6: 16, 7: 19, 8: 22, 9: 26, 10: 30, 11: 35, 12: 40, 13: 43 };     // тир → уровень лагеря (гайд «Сумеречный Дворец»)
 
 const HOME = {
@@ -32,7 +33,7 @@ const HOME = {
     const guide = (slug, img, t, s) => ({ img: tImg(img) || icon("book"), t, s, go: () => gotoGuide(slug), key: slug });
     const calc = (id, img, t, s) => ({ img: tImg(img) || icon("hourglass"), t, s, go: () => searchCalc(id), key: id });
     const page = (id, img, t, s) => ({ img, t, s, go: () => searchGoPage(id), key: id });
-    const setup = (x, s) => ({ img: sqTroopImg(x), t: x === 4 ? "Сетап для сбора" : `Лучший сетап: ${SQ_T[x].toLowerCase()}`, s, key: "setup" + x,
+    const setup = (x, s) => ({ img: sqTroopImg(x), t: x === 4 ? "Отряд для сбора" : `Лучший отряд: ${SQ_T[x].toLowerCase()}`, s, key: "setup" + x,
       go: () => { store("setupT", x); if (PAGES.setups.inited) { const b = $(`#setupsTabs [data-id="${x}"]`); if (b) b.click(); } searchGoPage("setups"); } });
     const G = {
       research: guide("Приоритеты исследований", "Академия", "Что изучать первым", "сначала скорость, потом армия"),
@@ -92,23 +93,23 @@ const HOME = {
   },
 
   draw() {
-    const st = this.st(), c = this.castle(), max = PLAN.maxLv(PLAN.B()[CASTLE]);
-    const steps = (this.list = this.steps(c, +st.t, st.goal)), now = this.now(), shown = now.filter(x => x.tip).slice(0, 4), list = shown.length ? shown : now.slice(0, 4);
-    const tiles = [["week", "calc"], ["build", "calc"], ["tech", "calc"], ["squad", "page", tImg("Зал Войны") || icon("swords"), "Отряд", "Сборка марша и его сила"], ["stock", "calc"], ["shop", "calc"], ["raid", "calc"], ["gather", "calc"], ["hunt", "calc"], ["boxes", "calc"], ["guides", "page", tImg("Академия") || icon("book"), "Гайды", `${DATA.guides.length} гайдов клана`], ["events", "page", tImg("Славный Владыка") || icon("calendar"), "События", "Что идёт сейчас"]]
-      .map(([id, k, img, n, d]) => { const x = k === "calc" && CALC_TABS.find(y => y[0] === id); return k === "calc" ? x && [k, id, (x[5] && tImg(x[5])) || icon(x[2]), x[1], x[3]] : [k, id, img, n, d]; }).filter(Boolean);
-    $("#homeBody").innerHTML = `
-      <div class="card hm-f">
-        <label class="sq-f"><span>Сумеречный Дворец</span><span class="sq-sel">${gimg("bld", CASTLE) || icon("castle")}<select data-hm="c"><option value="">не указан</option>${Array.from({ length: max }, (_, i) => i + 1).map(l => `<option value="${l}" ${l === c ? "selected" : ""}>${esc(lvName(CASTLE, l))}</option>`).join("")}</select></span></label>
-        <label class="sq-f"><span>Мои войска</span><span class="sq-sel">${sqTroopImg(+st.t || 1)}<select data-hm="t">${sqOpts([[0, "ещё не выбрал"], [1, SQ_T[1]], [2, SQ_T[2]], [3, SQ_T[3]]], st.t)}</select></span></label>
-        <label class="sq-f"><span>Чего хочу</span><select data-hm="goal">${sqOpts(Object.entries(HOME_GOALS), st.goal)}</select></label>
-      </div>
-      <section class="hm-s"><h2>${icon("arrow")}Ваши шаги</h2>
-        <div class="hm-l">${steps.map((x, i) => `<button type="button" class="hm-i" data-hs="${i}"><i>${i + 1}</i><span class="hm-im">${x.img}</span><span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${icon("arrow")}</button>`).join("")}</div>
-        ${c ? "" : `<p class="hint">Укажите уровень Дворца — шаги станут точнее.</p>`}</section>
-      ${list.length ? `<section class="card"><div class="sq-srch"><h2>${icon("calendar")}Сейчас в игре</h2><button type="button" class="btn ghost s" data-hp="events">Все события</button></div>
-        <div class="hm-e">${list.map(x => `<div class="hm-ev">${evIcon(x.e, "hm-ei")}<span><b>${esc(x.e.name)}</b>${x.tip ? `<small>${x.w.name && x.w.name !== x.e.name ? `«${esc(x.w.name)}»: ` : ""}${esc(x.tip)}</small>` : ""}</span><em>${x.end ? `ещё ${evLeft(x.end - Date.now())}` : ""}</em></div>`).join("")}</div>
-        <p class="hint">Расписание посчитано по таблицам игры: сверяйте с «Центром Событий».</p></section>` : ""}
-      <section class="hm-s"><h2>${icon("star")}Быстрый доступ</h2><div class="tiles">${tiles.map(([k, id, img, n, d]) => `<button type="button" class="tile" data-hq="${k}:${id}"><span class="badge pic">${img}</span><span class="tb"><span class="t">${esc(n)}</span><span class="d">${esc(d)}</span></span></button>`).join("")}</div></section>`;
+    const st = this.st(), c = this.castle(), max = PLAN.maxLv(PLAN.B()[CASTLE]), edit = !c || this.edit;
+    const steps = (this.list = this.steps(c, +st.t, st.goal)), shown = this.more ? steps : steps.slice(0, 4);
+    const now = this.now(), tips = now.filter(x => x.tip).slice(0, 4), list = tips.length ? tips : now.slice(0, 4);
+    // пока Дворец не указан — три вопроса; потом — одна строка «Дворец 24 · Стрелки · Быстро расти»
+    const me = edit ? `<div class="hm-f">
+        <label>Уровень Дворца<select data-hm="c"><option value="">не указан</option>${Array.from({ length: max }, (_, i) => i + 1).map(l => `<option value="${l}"${l === c ? " selected" : ""}>${lvName(CASTLE, l)}</option>`).join("")}</select></label>
+        <label>Мои войска<select data-hm="t">${sqOpts([[0, "не выбрал"], [1, SQ_T[1]], [2, SQ_T[2]], [3, SQ_T[3]]], st.t)}</select></label>
+        <label>Чего хочу<select data-hm="goal">${sqOpts(Object.entries(HOME_GOALS), st.goal)}</select></label></div>`
+      : `<p class="hm-me"><span>Дворец ${lvName(CASTLE, c)}${+st.t ? ` · ${SQ_T[+st.t]}` : ""} · ${HOME_GOALS[st.goal]}</span><button type="button" class="lnk" data-he>Изменить</button></p>`;
+    $("#homeBody").innerHTML = `<div class="hm">
+      <section class="card"><div class="hm-h"><h2>Ваши шаги</h2></div>${me}
+        <div class="hm-l">${shown.map((x, i) => `<button type="button" class="hm-i" data-hs="${i}"><span class="hm-im">${x.img}</span><span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${icon("arrow")}</button>`).join("")}</div>
+        ${steps.length > shown.length ? `<button type="button" class="btn ghost s" data-hx>Ещё ${steps.length - shown.length}</button>` : ""}</section>
+      ${list.length ? `<section class="card"><div class="hm-h"><h2>Сегодня в игре</h2><a href="#events">Все события</a></div>
+        <div class="hm-e">${list.map(x => `<div class="hm-ev">${evIcon(x.e, "hm-ei")}<span><b>${esc(x.e.name)}</b>${x.tip ? `<small>${esc(x.tip[0].toUpperCase() + x.tip.slice(1))}</small>` : ""}${x.end ? `<em>Ещё ${evLeft(x.end - Date.now())}</em>` : ""}</span></div>`).join("")}</div></section>` : ""}</div>
+      <section><div class="hm-h"><h2>Посчитать</h2><a href="#calc">Все расчёты</a></div>
+        <div class="lnks">${HOME_CALC.map(calcLink).join("")}</div></section>`;
   },
 };
 
@@ -123,12 +124,12 @@ PAGES.home = { init() {
     HOME.draw();
   };
   b.onclick = e => {
-    const s = e.target.closest("[data-hs]"), p = e.target.closest("[data-hp]"), q = e.target.closest("[data-hq]");
+    const s = e.target.closest("[data-hs]");
     if (s) HOME.list[+s.dataset.hs].go();
-    else if (p) searchGoPage(p.dataset.hp);
-    else if (q) { const [k, id] = q.dataset.hq.split(":"); if (k === "calc") searchCalc(id); else searchGoPage(id); }
+    else if (e.target.closest("[data-hx]")) { HOME.more = true; HOME.draw(); }
+    else if (e.target.closest("[data-he]")) { HOME.edit = true; HOME.draw(); }
   };
   HOME.draw();
   // вернулись на главную: уровень Дворца и события могли измениться
-  window.addEventListener("hashchange", () => { if (["", "#home"].includes(location.hash)) HOME.draw(); });
+  window.addEventListener("hashchange", () => { if (["", "#home"].includes(location.hash)) { HOME.edit = HOME.more = false; HOME.draw(); } });
 } };

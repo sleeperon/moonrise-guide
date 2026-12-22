@@ -67,31 +67,30 @@ const REF_VIEWS = {
           + (h.tal || []).map(t => t[0]).join(" ")).includes(w)))
         .sort((a, b) => (st.sort === "tp" ? (b.tp || 0) - (a.tp || 0) : 0)
           || b.star - a.star || a.n.localeCompare(b.n, "ru"));
-      $("#hCount").textContent = `Найдено героев: ${list.length} из ${H.length} · статы — на максимуме звёзд и уровня`;
+      $("#hCount").textContent = `Героев: ${list.length}${list.length < H.length ? ` из ${H.length}` : ""}`;
       $("#hList").innerHTML = list.map(h => {
         const top = h.g[h.g.length - 1];
         return `<article class="card hero fac-${FAC_N[h.fac] || 0}">
-          <header><div class="who">${(p => p ? `<span class="emblem face">${p}</span>` : `<span class="emblem" title="${esc(h.cls)}">${icon(ICON_MAP.heroClass[h.cls] || "star")}</span>`)(gimg("hero", h.id))}
-            <div><div class="nm">${esc(h.n)}</div><div class="sub">${esc(h.full)}</div></div></div>
-            <span class="stars" title="Звёзды: старт → максимум">${stars(h.star)}<span class="mutedc">${stars(h.maxStar - h.star)}</span></span></header>
-          <div class="chips"><span class="tag a" title="Класс героя${h.fury ? ` · ярость: ${esc(h.fury.toLowerCase())}` : ""}">${esc(h.cls)}</span><span class="tag"><span class="dot"></span>${esc(h.fac)}</span>
-            ${h.boost ? `<span class="tag g" title="Кого усиливают походные таланты (по их названиям) и сколько даёт один талант на максимуме">Усиливает ${esc(h.boost)}${h.tp ? ` · до ${h.tp}%` : ""}</span>` : ""}
-            ${typeof cmpToggle === "function" ? `<button type="button" class="cmp-tg" data-cmp="${h.id}" aria-pressed="false">${icon("scales")}Сравнить</button>` : ""}</div>
-          <div class="kv" title="Базовые статы на максимуме: ${top[0]}★, ранг ${top[1]}, до ${top[2]} ур.">
-            <div><span>${icon("swords", "c-food")}Атака</span><b>${fmt(top[3])}</b></div>
-            <div><span>${icon("shield", "c-steel")}Защита</span><b>${fmt(top[4])}</b></div>
-            <div><span>${icon("heal", "c-ok")}Здоровье</span><b>${fmt(top[5])}</b></div>
-          </div>
-          ${h.sk.length ? `<details class="more"><summary>Навыки · ${h.sk.length}</summary><div class="skills">${h.sk.map(s => `<span class="chip" title="${esc(s[1])}">${esc(s[0])}</span>`).join("")}</div></details>` : ""}
-          ${(h.tal || []).length ? `<details class="more"><summary>Походные таланты</summary>
-            <div class="tbl-wrap"><table class="tal"><thead><tr><th class="l">Талант</th>${h.tc.map(c => `<th>${esc(c.replace(" ", "\u00a0"))}</th>`).join("")}</tr></thead>
-            <tbody>${h.tal.map(t => `<tr><td class="t l">${esc(t[0])}${t[1] ? ` <span class="mutedc">· без марша</span>` : ""}</td>${t[2].map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-            <p class="hint">Значение одного таланта; «+5», «+8» — пробуждение героя. «Без марша» — действует, даже если герой не в марше.</p>
-          </details>` : ""}
-          ${typeof talCardHtml === "function" ? talCardHtml(h) : ""}
-          <details class="more"><summary>Рост по рангам</summary>
-            <div class="tbl-wrap"><table><thead><tr><th>★</th><th>Ранг</th><th>Макс. ур.</th><th>Атака</th><th>Защита</th><th>Здоровье</th></tr></thead>
-            <tbody>${h.g.map(g => `<tr><td>${g[0]}</td><td>${g[1]}</td><td>${g[2]}</td><td>${fmt(g[3])}</td><td>${fmt(g[4])}</td><td>${fmt(g[5])}</td></tr>`).join("")}</tbody></table></div>
+          <header>${(p => `<span class="emblem${p ? " face" : ""}">${p || icon(ICON_MAP.heroClass[h.cls] || "star")}</span>`)(gimg("hero", h.id))}
+            <div><div class="nm">${esc(h.n)}</div><div class="sub">${esc(h.cls)} · ${esc(h.fac)}</div>
+              <span class="stars" title="Звёзды: старт → максимум">${stars(h.star)}<i>${stars(h.maxStar - h.star)}</i></span></div></header>
+          ${h.boost ? `<p class="hero-b" title="По походным талантам: сколько даёт один талант на максимуме">Усиливает ${esc(h.boost)}${h.tp ? ` <b>до ${h.tp}%</b>` : ""}</p>` : ""}
+          <details class="more"><summary>Подробнее</summary>
+            <p class="hint">${esc(h.full)}${h.fury ? ` · ярость: ${esc(h.fury.toLowerCase())}` : ""}</p>
+            <div class="kv" title="Базовые статы на максимуме: ${top[0]}★, ранг ${top[1]}, до ${top[2]} ур.">
+              <div><span>Атака</span><b>${fmt(top[3])}</b></div><div><span>Защита</span><b>${fmt(top[4])}</b></div><div><span>Здоровье</span><b>${fmt(top[5])}</b></div></div>
+            ${h.sk.length ? `<h4>Навыки</h4><ul class="hsk">${h.sk.map(s => `<li><b>${esc(s[0])}</b>${s[1] ? `<small>${esc(s[1])}</small>` : ""}</li>`).join("")}</ul>` : ""}
+            ${(h.tal || []).length ? `<details class="more"><summary>Походные таланты</summary>
+              <div class="tbl-wrap"><table class="tal"><thead><tr><th class="l">Талант</th>${h.tc.map(c => `<th>${esc(c.replace(" ", "\u00a0"))}</th>`).join("")}</tr></thead>
+              <tbody>${h.tal.map(t => `<tr><td class="t l">${esc(t[0])}${t[1] ? ` <span class="mutedc">· без марша</span>` : ""}</td>${t[2].map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+              <p class="hint">Значение одного таланта; «+5», «+8» — пробуждение героя. «Без марша» — действует, даже если герой не в марше.</p>
+            </details>` : ""}
+            ${typeof talCardHtml === "function" ? talCardHtml(h) : ""}
+            <details class="more"><summary>Рост по рангам</summary>
+              <div class="tbl-wrap"><table><thead><tr><th>★</th><th>Ранг</th><th>Макс. ур.</th><th>Атака</th><th>Защита</th><th>Здоровье</th></tr></thead>
+              <tbody>${h.g.map(g => `<tr><td>${g[0]}</td><td>${g[1]}</td><td>${g[2]}</td><td>${fmt(g[3])}</td><td>${fmt(g[4])}</td><td>${fmt(g[5])}</td></tr>`).join("")}</tbody></table></div>
+            </details>
+            ${typeof cmpToggle === "function" ? `<button type="button" class="cmp-tg" data-cmp="${h.id}" aria-pressed="false">${icon("scales")}Сравнить с другим</button>` : ""}
           </details>
         </article>`;
       }).join("") || `<p class="empty">Никого не нашлось. Сбросьте фильтры.</p>`;
@@ -107,7 +106,7 @@ const REF_VIEWS = {
     DATA.items.forEach(it => { cnt[it[2]] = (cnt[it[2]] || 0) + 1; });
     let shown = 120;
     body.innerHTML = `<div class="filters"><input type="search" id="iQ" placeholder="Название предмета" value="${esc(st.q)}"></div>
-      ${chipbar("iT", [["", "Все", icon("gem"), fmt(DATA.items.length)], ...Object.entries(types).map(([k, v]) => [k, v, icon(ITEM_IC[k] || "star"), fmt(cnt[k] || 0)])], st.t)}
+      ${chipbar("iT", [["", "Все"], ...Object.entries(types).filter(([k]) => cnt[k]).map(([k, v]) => [k, v])], st.t)}
       <p class="count" id="iCount"></p>
       <div class="itiles" id="iList"></div>
       <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="iMore" style="flex:none">Показать ещё</button></div>`;
@@ -132,29 +131,27 @@ const REF_VIEWS = {
   buildings(body) {
     const st = Object.assign({ q: "" }, store("refBuild") || {});
     body.innerHTML = `<div class="filters"><input type="search" id="bQ" placeholder="Название здания" value="${esc(st.q)}"></div>
-      <p class="count">${icon("info")} Суммы от 1-го уровня до максимума, без бонусов.</p>
+      <p class="count">Сколько нужно от 1-го уровня до максимума, без бонусов.</p>
       <div class="rcards" id="bList"></div>`;
     $("#bQ").oninput = e => { st.q = e.target.value; draw(); };
     $("#bList").onclick = e => {
       const b = e.target.closest("[data-id]");
       if (!b) return;
       store("build", Object.assign(store("build") || {}, { id: b.dataset.id, from: 0, to: 1 }));
-      location.hash = "#calc";
       CALC.go("build");
     };
     function draw() {
       store("refBuild", st);
       const q = norm(st.q).trim();
       $("#bList").innerHTML = DATA.buildings.filter(b => norm(b.n).includes(q)).map(b => {
-        const cost = {}; let time = 0, pw = 0;
-        for (const l of b.lv) { addCost(cost, l[2]); time += l[1]; pw = Math.max(pw, l[5]); }
-        const max = b.lv[b.lv.length - 1][0], mn = lvName(b.id, max);
+        const cost = {}; let time = 0;
+        for (const l of b.lv) { addCost(cost, l[2]); time += l[1]; }
+        const max = b.lv[b.lv.length - 1][0];
         return `<article class="rcard">
           <header><span class="rpic">${gimg("bld", b.id) || icon("castle", "c-gold")}</span>
-            <div><b class="rn">${esc(b.n)}</b><span class="rs">макс. ${max}${mn === String(max) ? "" : " · " + esc(mn)}</span></div></header>
-          <div class="rkv"><span title="Время до максимума">${icon("clock")}${fmtHuman(time)}</span><span title="Сила">${icon("bolt")}${fmtShort(pw)}</span></div>
+            <div><b class="rn">${esc(b.n)}</b><span class="rs">до ${max}-го уровня<br>${fmtHuman(time)}</span></div></header>
           <div class="chips">${RES_KEYS.filter(k => cost[k]).map(k => `<span class="chip">${resIcon(k, "ch")}<b>${fmtShort(cost[k])}</b></span>`).join("")}</div>
-          <button class="btn s" data-id="${b.id}">${icon("hammer")}Считать</button>
+          <button type="button" class="lnk" data-id="${b.id}">Посчитать стройку</button>
         </article>`;
       }).join("") || `<p class="empty">Ничего не найдено</p>`;
     }
@@ -165,32 +162,24 @@ const REF_VIEWS = {
     const A = DATA.armies;
     const st = Object.assign({ k: "", t: "" }, store("refArmies") || {});
     const kinds = uniq(A.map(a => a.k));
-    body.innerHTML = `${chipbar("aK", [["", "Все", icon("banner"), A.length], ...kinds.map(k => [k, k, tImg(TROOP_IMG[k], "ch") || icon(ICON_MAP.troop[k] || "banner"), A.filter(a => a.k === k).length])], st.k)}
+    body.innerHTML = `${chipbar("aK", [["", "Все", "", undefined], ...kinds.map(k => [k, k, tImg(TROOP_IMG[k], "ch") || icon(ICON_MAP.troop[k] || "banner"), undefined])], st.k)}
       <div class="filters"><select id="aT" aria-label="Тир">${options(uniq(A.map(a => "T" + a.t)), st.t, "Все тиры")}</select></div>
-      <p class="count">${icon("info")} Базовые значения без бонусов, время обучения — за 1 юнит.</p>
+      <p class="count">Базовые значения без бонусов. Время и цена обучения — за одного юнита.</p>
       <div id="aList"></div>`;
     onChip("aK", v => { st.k = v; draw(); });
     $("#aT").oninput = e => { st.t = e.target.value; draw(); };
-    function card(a) {
-      return `<article class="rcard">
-        <header><span class="rpic">${gimg("army", a.id) || tImg(TROOP_IMG[a.k]) || icon(ICON_MAP.troop[a.k] || "banner", "c-accent")}</span>
-          <div><b class="rn">${esc(a.n)}</b><span class="rs">${esc(a.camp || a.k)}</span></div><span class="tier">T${a.t}</span></header>
-        <div class="kv6">
-          <div><span>Атака</span><b>${a.atk}</b></div><div><span>Защита</span><b>${a.def}</b></div><div><span>Здоровье</span><b>${a.hp}</b></div>
-          <div><span>Скорость</span><b>${a.spd}</b></div><div><span>Груз</span><b>${a.load}</b></div><div><span>Сила</span><b>${a.pw}</b></div>
-        </div>
-        <div class="chips"><span class="chip" title="Время обучения 1 юнита">${icon("clock")}<b>${fmtClock(a.time)}</b></span>${RES_KEYS.filter(k => a.c[k]).map(k =>
-          `<span class="chip">${resIcon(k, "ch")}<b>${fmt(a.c[k])}</b></span>`).join("")}</div>
-      </article>`;
-    }
+    const row = a => `<tr><td class="l"><span class="u">${gimg("army", a.id, "sm") || tImg(TROOP_IMG[a.k], "sm") || ""}<span><b>T${a.t}</b> ${esc(a.n)}</span></span></td>
+      <td>${a.atk}</td><td>${a.def}</td><td>${a.hp}</td><td class="wide">${a.spd}</td><td>${a.load}</td><td class="wide">${a.pw}</td>
+      <td class="wide">${fmtClock(a.time).replace(/^00:/, "")}</td><td class="wide l">${costLine(Object.fromEntries(RES_KEYS.filter(k => a.c[k]).map(k => [k, a.c[k]])))}</td></tr>`;
     function draw() {
       store("refArmies", st);
       const list = A.filter(a => (!st.k || a.k === st.k) && (!st.t || "T" + a.t === st.t));
       const groups = {};
       list.forEach(a => (groups[a.k] = groups[a.k] || []).push(a));
       $("#aList").innerHTML = Object.entries(groups).map(([k, arr]) =>
-        `<section class="gsec"><h2 class="gsec-h"><span class="badge">${tImg(TROOP_IMG[k], "ch") || icon(ICON_MAP.troop[k] || "banner")}</span>${esc(k)}<small>${arr.length}</small></h2>
-          <div class="rcards">${arr.map(card).join("")}</div></section>`).join("") || `<p class="empty">Ничего не найдено</p>`;
+        `<section class="lgrp"><h2>${esc(k)}</h2>
+          <div class="tbl-wrap"><table class="army-t"><thead><tr><th class="l">Юнит</th><th>Атака</th><th>Защита</th><th>ОЗ</th><th class="wide">Скорость</th><th>Груз</th><th class="wide">Сила</th><th class="wide">Обучение</th><th class="wide l">Цена</th></tr></thead>
+          <tbody>${arr.map(row).join("")}</tbody></table></div></section>`).join("") || `<p class="empty">Ничего не найдено</p>`;
     }
     draw();
   },
@@ -217,15 +206,19 @@ REF_VIEWS.news = function (body) {
   }
   body.innerHTML = `<section class="card stack"><div class="bhead"><h2>${icon("spark")}Обновление ${esc(C.from)} → ${esc(to)}</h2>
       <span class="hint">Собрано сравнением таблиц игры двух версий: только то, что видно игроку.</span></div>
-    ${C.same && C.same.length ? `<p class="callout ok">${icon("check")}<span>Без изменений: ${esc(C.same.join(", "))} — калькуляторы считают как раньше.</span></p>` : ""}</section>
+    ${C.same && C.same.length ? `<p class="callout ok">${icon("check")}<span>Без изменений: ${esc(C.same.join(", "))} — расчёты прежние.</span></p>` : ""}</section>
     ${groups.map(g => g.small ? `<div class="nwsmall">${g.list.map(secHtml).join("")}</div>` : g.list.map(secHtml).join("")).join("")}`;
 };
 
 PAGES.ref = {
+  tab(id) {
+    const t = REF_TABS.some(x => x[0] === id) ? id : store("refTab") || "heroes", same = t === (store("refTab") || "heroes");
+    store("refTab", t);
+    if (this.inited && !same) { this.init(); window.scrollTo(0, 0); }
+  },
   init() {
-    const tab = store("refTab") || "heroes";
-    const show = id => { store("refTab", id); REF_VIEWS[id]($("#refBody")); };
-    pills($("#refTabs"), REF_TABS, tab, show);
-    show(tab);
+    const id = store("refTab") || "heroes";
+    $("#refTitle").textContent = REF_TABS.find(t => t[0] === id)[1];
+    REF_VIEWS[id]($("#refBody"));
   },
 };
