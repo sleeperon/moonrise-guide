@@ -106,10 +106,10 @@ function store(key, val) {
 function resName(k) { return DATA.meta.res[k] || k; }
 /* Игровая иконка по номеру: data/icons.json → ids (build_icons.py): hero, bld, army, tech, item, res, sp.
    Нет файла или иконки — пустая строка, тогда страница показывает свой значок. */
-function gimg(kind, id, cls) {
+function gimg(kind, id, cls, lazy) {
   const m = DATA.icons && DATA.icons.ids && DATA.icons.ids[kind];
   const v = m && m[id];
-  return v ? `<img class="gimg ${cls || ""}" src="img/game/${v}.webp" alt="" loading="lazy" decoding="async">` : "";
+  return v ? `<img class="gimg ${cls || ""}" src="img/game/${v}.webp" alt=""${lazy ? ` loading="lazy"` : ""} decoding="async">` : "";
 }
 function resIcon(k, cls) { return gimg("res", k, cls) || icon(k, "c-" + k); }
 function costChips(cost, mult) {
@@ -184,7 +184,7 @@ function picker(root, { items, placeholder, onPick, selected, limit = 60 }) {
 /* Игровая картинка по названию термина из data/icons.json (те же иконки, что в гайдах). */
 function tImg(title, cls) {
   const t = DATA.icons && (DATA.icons.terms || []).find(x => x.t === title);
-  return t ? `<img class="gimg ${cls || ""}${t.hero ? " face" : ""}" src="${t.src}" alt="" loading="lazy" decoding="async">` : "";
+  return t ? `<img class="gimg ${cls || ""}${t.hero ? " face" : ""}" src="${t.src}" alt="" decoding="async">` : "";
 }
 
 /* Плитки подразделов. tabs: [[id, title, icon, описание, число?, игровая картинка (название термина)?]] */
@@ -247,6 +247,25 @@ function routeScroll() {
   if (y) setTimeout(() => { if (SCROLL.k === old && window.scrollY < y) window.scrollTo(0, y); }, 250);
 }
 
+// картинка вкладки: название термина из data/icons.json
+const SUB_PIC = { squad: "Стрелки", setups: "Пехота", guides: "Опыт Владыки", "ref-heroes": "Тотемия", "ref-items": "Сундук с Материалами", "ref-buildings": "Сумеречный Дворец", "ref-armies": "Наездники" };
+function subnav() {
+  $$(".sub").forEach(n => {
+    n.innerHTML = SUBNAV[n.dataset.sub].map(([h, t]) =>
+      `<a href="#${h}"><span class="sp">${tImg(SUB_PIC[h] || "") || icon("spark")}</span>${t}</a>`).join("");
+  });
+}
+
+/* Картинка не загрузилась (слабый интернет) — пробуем ещё три раза, а не оставляем пустое место. */
+window.addEventListener("error", e => {
+  const i = e.target;
+  if (!i || i.tagName !== "IMG") return;
+  const n = +(i.dataset.try || 0);
+  if (n >= 3) return;
+  i.dataset.try = n + 1;
+  setTimeout(() => { i.src = i.src.split("?")[0] + "?try=" + (n + 1); }, 800 * (n + 1));
+}, true);
+
 function route() {
   const [, page, tab] = (location.hash.slice(1) || "home").match(/^([a-z]*)[-/]?(.*)$/i);
   const name = PAGES[page] ? page : "home", p = PAGES[name];
@@ -273,7 +292,7 @@ window.addEventListener("hashchange", route);
 document.addEventListener("DOMContentLoaded", async () => {
   if (SITE.clan) $("#clanName").textContent = "клан " + SITE.clan;
   $$("[data-ic]").forEach(el => el.insertAdjacentHTML("afterbegin", icon(el.dataset.ic)));
-  $$(".sub").forEach(n => { n.innerHTML = SUBNAV[n.dataset.sub].map(([h, t]) => `<a href="#${h}">${t}</a>`).join(""); });
+  subnav();
   route();
   try {
     await loadData();
@@ -287,6 +306,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // ссылка «поделиться городом» (?city=…): предложить загрузить, пока калькулятор ещё не нарисован
   if (typeof SHARE !== "undefined") await SHARE.fromUrl();
+  subnav();                             // теперь известны игровые картинки
   $("#dataInfo").textContent = `Данные игры: ${(DATA.meta.version.match(/\d+\.\d+\.\d+/) || [DATA.meta.version])[0]}, собраны ${DATA.meta.built}.`;
   route();
 });

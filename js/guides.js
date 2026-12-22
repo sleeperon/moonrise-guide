@@ -29,7 +29,7 @@ function iconRx() {
 const termAt = (I, g) => I.T[g.findIndex((x, j) => j < I.T.length && x !== undefined)];
 
 function gameImg(t, cls) {
-  return `<img class="gic${t.hero ? " hface" : ""}${cls ? " " + cls : ""}" src="${t.src}" alt="" title="${esc(t.t)}" loading="lazy">`;
+  return `<img class="gic${t.hero ? " hface" : ""}${cls ? " " + cls : ""}" src="${t.src}" alt="" title="${esc(t.t)}">`;
 }
 
 function iconize(html, used) {
@@ -255,6 +255,9 @@ PAGES.guides = {
     const excerpt = md => plainText(md.replace(/\r/g, "").split(/\n\s*\n/).map(p => p.trim())
       .find(p => p && !/^(#|\||>|[-*]\s|\d+\.|<!--)/.test(p)) || "");
     const gIcon = (g, cls) => { const t = guideIcon(g); return t ? gameImg(t, cls) : icon(secIcon(secOf(g))); };
+    // миниатюры разделов: свой арт, img/art-mini-*.jpg
+    const SEC_ART = { "Новичкам": "newbie", "Развитие": "dev", "События": "events", "Война": "war", "Режимы": "modes" };
+    const secPic = s => (SEC_ART[s] ? `<img class="mini" src="img/art-mini-${SEC_ART[s]}.jpg" alt="" width="192" height="192">` : "");
     let filter = store("guideSec") || "", query = "";
     if (filter && !sections[filter]) filter = "";
 
@@ -266,7 +269,7 @@ PAGES.guides = {
       // точнее — выше: сначала совпавшие по названию
       const blocks = Object.entries(sections).filter(([s]) => q || !filter || s === filter).map(([s, idx]) => {
         const list = idx.filter(i => !q || norm(G[i].title + " " + G[i].md).includes(q)).sort((a, b) => (q ? norm(G[b].title).includes(q) - norm(G[a].title).includes(q) : 0));
-        return list.length ? `<section class="lgrp"><h2>${esc(s)}</h2><div class="lnks">${list.map(card).join("")}</div></section>` : "";
+        return list.length ? `<section class="lgrp"><h2 class="lg-h">${secPic(s)}<span>${esc(s)}</span></h2><div class="lnks">${list.map(card).join("")}</div></section>` : "";
       }).join("");
       $("#gList").innerHTML = blocks || `<p class="empty">Ничего не найдено. Попробуйте одно слово: «яшма», «госпиталь».</p>`;
     }
@@ -276,7 +279,7 @@ PAGES.guides = {
       $("#page-guides").classList.remove("reading");
       body.innerHTML = `<div class="gtools"><input type="search" id="gQ" value="${esc(query)}" placeholder="Найти гайд: обсидиан, яшма, ускорения…"></div>
         <div class="gfilter" role="tablist">${chips.map(([v, l]) =>
-          `<button type="button" role="tab" data-sec="${esc(v)}" aria-selected="${v === filter}">${esc(l)}</button>`).join("")}</div>
+          `<button type="button" role="tab" data-sec="${esc(v)}" aria-selected="${v === filter}">${secPic(v)}${esc(l)}</button>`).join("")}</div>
         <div id="gList"></div>`;
       $("#gQ").oninput = e => index(e.target.value);
       $(".gfilter").onclick = e => {
@@ -305,6 +308,7 @@ PAGES.guides = {
           <article class="guide md">
             <header class="ghero"><div class="gh-ic">${gIcon(g, "big")}</div>
               <div class="gh-b"><h1>${mdInline(P.title)}</h1>${P.lead ? `<p class="gh-lead">${iconize(mdInline(P.lead))}</p>` : ""}</div>
+              ${secPic(s)}
             </header>
             ${P.secs.length > 2 ? `<nav class="otoc-m" aria-label="Разделы гайда">${P.secs.map(secBtn).join("")}</nav>` : ""}
             ${P.pre ? `<section class="gs">${P.pre}</section>` : ""}

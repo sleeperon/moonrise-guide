@@ -1,9 +1,9 @@
 /* Справочник: герои, предметы, здания, войска. */
 "use strict";
 
-const REF_TABS = [["heroes", "Герои", "crown", "Классы, фракции, статы, навыки, таланты", undefined, "Тотемия"],
+const REF_TABS = [["heroes", "Герои", "crown", "Кого усиливают, навыки и таланты", undefined, "Тотемия"],
   ["items", "Предметы", "gem", "Поиск по названию и категории", undefined, "Сундук с Материалами"],
-  ["buildings", "Здания", "castle", "Суммы до максимального уровня", undefined, "Сумеречный Дворец"],
+  ["buildings", "Здания", "castle", "Сколько времени и ресурсов до максимума", undefined, "Сумеречный Дворец"],
   ["armies", "Войска", "banner", "Статы и стоимость юнитов", undefined, "Пехота"],
   ["news", "Что нового", "spark", "Чем обновление отличается от прошлого"]];
 // значки родов войск — игровые иконки из гайдов
@@ -71,7 +71,7 @@ const REF_VIEWS = {
       $("#hList").innerHTML = list.map(h => {
         const top = h.g[h.g.length - 1];
         return `<article class="card hero fac-${FAC_N[h.fac] || 0}">
-          <header>${(p => `<span class="emblem${p ? " face" : ""}">${p || icon(ICON_MAP.heroClass[h.cls] || "star")}</span>`)(gimg("hero", h.id))}
+          <header>${(p => `<span class="emblem${p ? " face" : ""}">${p || icon(ICON_MAP.heroClass[h.cls] || "star")}</span>`)(gimg("hero", h.id, "", true))}
             <div><div class="nm">${esc(h.n)}</div><div class="sub">${esc(h.cls)} · ${esc(h.fac)}</div>
               <span class="stars" title="Звёзды: старт → максимум">${stars(h.star)}<i>${stars(h.maxStar - h.star)}</i></span></div></header>
           ${h.boost ? `<p class="hero-b" title="По походным талантам: сколько даёт один талант на максимуме">Усиливает ${esc(h.boost)}${h.tp ? ` <b>до ${h.tp}%</b>` : ""}</p>` : ""}
@@ -119,7 +119,7 @@ const REF_VIEWS = {
       const list = DATA.items.filter(it => (!st.t || String(it[2]) === st.t) && words.every(w => norm(it[1]).includes(w)));
       $("#iCount").textContent = `Найдено: ${fmt(list.length)}${list.length > shown ? `, показано ${shown}` : ""}`;
       $("#iList").innerHTML = list.slice(0, shown).map(it =>
-        `<div class="itile" title="${esc(it[1])}"><span class="ii">${gimg("item", it[0]) || icon(ITEM_IC[it[2]] || "star", "c-accent")}</span>
+        `<div class="itile" title="${esc(it[1])}"><span class="ii">${gimg("item", it[0], "", true) || icon(ITEM_IC[it[2]] || "star", "c-accent")}</span>
           <span class="in">${esc(it[1])}</span><span class="it">${esc(types[it[2]] || "Прочее")}</span></div>`).join("")
         || `<p class="empty">Ничего не найдено</p>`;
       $("#iMore").hidden = list.length <= shown;
@@ -218,7 +218,9 @@ PAGES.ref = {
   },
   init() {
     const id = store("refTab") || "heroes";
-    $("#refTitle").textContent = REF_TABS.find(t => t[0] === id)[1];
+    const T = REF_TABS.find(t => t[0] === id);
+    $("#refTitle").textContent = T[1];
+    $("#refLead").textContent = T[3];
     REF_VIEWS[id]($("#refBody"));
   },
 };

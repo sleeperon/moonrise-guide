@@ -1899,3 +1899,39 @@ details.opt > summary::-webkit-details-marker { display: none; }
 .hero .stars { color: #c98a10; }
 @media (max-width: 900px) { .guide .otoc-m { top: var(--hdr, 60px); margin: 0 -12px 10px; padding: 8px 12px; background: var(--bg); border: 0; border-radius: 0; box-shadow: none; } .guide .gs[id] { scroll-margin-top: calc(var(--hdr, 60px) + 60px); } }
 .callout.ok { background: #eaf6f0; } .callout.info { background: var(--accent-soft); }
+/* ---------- картинки: обложки страниц, миниатюры разделов, крупные иконки (22.12.2026: без них сайт опустел) ---------- */
+.ph { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center; }
+.ph-art { width: 340px; height: 142px; object-fit: cover; border-radius: 18px; background: #dfe2f0; }
+.ph.pic { grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
+.ph-pic { width: 76px; height: 76px; border-radius: 18px; background: #e6e8f5; display: grid; place-items: center; }
+.ph-pic img { width: 64px; height: 64px; object-fit: contain; } .ph-pic .ic { width: 34px; height: 34px; color: var(--accent); }
+nav.sub a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 9px; }
+nav.sub .sp { width: 30px; height: 30px; display: grid; place-items: center; }
+nav.sub .sp img { width: 30px; height: 30px; object-fit: contain; } nav.sub .sp img.face { border-radius: 50%; object-fit: cover; object-position: top; }
+nav.sub .sp .ic { width: 20px; height: 20px; color: var(--accent); }
+.lk { grid-template-columns: 64px minmax(0, 1fr); padding: 10px 14px 10px 10px; }
+.lk .pic { width: 64px; height: 64px; border-radius: 13px; background: #eceef8; overflow: hidden; }
+.lk .pic img { width: 54px; height: 54px; } .lk .pic img.face, .lk .pic img.hface { width: 64px; height: 64px; border-radius: 0; }
+.lk .pic .ic { width: 30px; height: 30px; }
+.lg-h { display: flex; align-items: center; gap: 12px; }
+img.mini { width: 52px; height: 52px; border-radius: 13px; object-fit: cover; flex: none; }
+.gfilter button img.mini { width: 26px; height: 26px; border-radius: 50%; margin: -3px 0 -3px -7px; }
+.ghero { grid-template-columns: auto minmax(0, 1fr) auto; } .ghero > img.mini { width: 132px; height: 132px; border-radius: 18px; }
+.hm-i { grid-template-columns: 56px minmax(0, 1fr) 18px; } .hm-im { width: 56px; height: 56px; border-radius: 12px; background: #eceef8; overflow: hidden; } .hm-im img { width: 48px; height: 48px; }
+.hm-ev { grid-template-columns: 56px minmax(0, 1fr); } .hm-ev .hm-ei { width: 56px; height: 56px; }
+.evn { grid-template-columns: 56px minmax(0, 1fr) auto auto; } .evn > .gimg.mid, .evn > .ev-noic.mid { width: 56px; height: 56px; }
+.evr img.gimg.mid { width: 48px; height: 48px; }
+.hero .emblem.face { width: 84px; height: 84px; }
+.rpic img.gimg { width: 64px; height: 64px; }
+.itile .ii img.gimg { width: 64px; height: 64px; }
+@media (max-width: 1000px) { .ph-art { width: 270px; height: 112px; } }
+@media (max-width: 620px) {
+  .ph { gap: 12px; } .ph-art { width: 112px; height: 84px; border-radius: 14px; }
+  .ph-pic { width: 60px; height: 60px; border-radius: 15px; } .ph-pic img { width: 50px; height: 50px; }
+  nav.sub a { padding: 7px 10px 8px; gap: 6px; } nav.sub .sp, nav.sub .sp img { width: 26px; height: 26px; }
+  .lk { grid-template-columns: 58px minmax(0, 1fr); } .lk .pic { width: 58px; height: 58px; } .lk .pic img { width: 48px; height: 48px; } .lk .pic img.face, .lk .pic img.hface { width: 58px; height: 58px; }
+  .evn { grid-template-columns: 52px minmax(0, 1fr) auto; } .evn > .gimg.mid, .evn > .ev-noic.mid { width: 52px; height: 52px; }
+  .ghero { grid-template-columns: minmax(0, 1fr) auto; } .ghero .gh-ic { display: none; } .ghero > img.mini { width: 84px; height: 84px; border-radius: 14px; align-self: start; }
+  .hero .emblem.face { width: 74px; height: 74px; } .itile .ii img.gimg { width: 52px; height: 52px; }
+}
+@media (max-width: 620px) { .evn > .gimg.mid, .evn > .ev-noic.mid { grid-row: 1 / span 2; } .evn { gap: 4px 12px; } }

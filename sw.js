@@ -1,8 +1,9 @@
 /* Работа без интернета. Страница, скрипты и данные — сначала из сети (обновления видны сразу),
-   без сети — из сохранённой копии. Картинки и шрифты — из копии, если они уже есть. */
+   без сети — из сохранённой копии. Картинки и шрифты — из копии, если они уже есть:
+   заменили картинку под тем же именем — поднимите номер в MEDIA, иначе у игроков останется прежняя. */
 "use strict";
 
-const CORE = "gaider-core-v1", MEDIA = "gaider-media-v1";
+const CORE = "gaider-core-v1", MEDIA = "gaider-media-v2";
 const DATA_FILES = ["meta", "buildings", "techs", "armies", "heroes", "items", "guides", "events", "icons",
   "bonus", "score", "grow", "squad", "shops", "tower", "season", "ally", "changes", "extra", "boxes"].map(n => `data/${n}.json`);
 

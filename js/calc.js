@@ -15,7 +15,7 @@ const CALC = {
     const body = $("#calcBody"), t = CALC_TABS.find(x => x[0] === this.tab);
     body.oninput = body.onchange = body.onclick = null;
     if (!t) { calcCatalog(body); return; }
-    $("#calcHead").innerHTML = `<a class="back" href="#calc">${icon("back")}Все расчёты</a><div class="ph"><h1>${esc(t[1])}</h1><p class="lead">${esc(t[3])}</p></div>`;
+    $("#calcHead").innerHTML = `<a class="back" href="#calc">${icon("back")}Все расчёты</a><div class="ph pic"><span class="ph-pic">${calcPic(this.tab)}</span><div><h1>${esc(t[1])}</h1><p class="lead">${esc(t[3])}</p></div></div>`;
     CALC_VIEWS[this.tab](body);
     this.handoff = null;
   },
@@ -1087,7 +1087,7 @@ function calcLink(id) {
   return t ? `<a class="lk" href="#calc-${id}"><span class="pic">${calcPic(id)}</span><span><b>${esc(t[1])}</b><small>${esc(t[3])}</small></span></a>` : "";
 }
 function calcCatalog(body) {
-  $("#calcHead").innerHTML = `<div class="ph"><h1>Расчёты</h1><p class="lead">Выберите, что нужно посчитать. Цифры — из файлов игры.</p></div>`;
+  $("#calcHead").innerHTML = `<div class="ph"><div><h1>Расчёты</h1><p class="lead">Выберите, что нужно посчитать. Цифры — из файлов игры.</p></div><img class="ph-art" src="img/art-top-calc.jpg" alt="" width="720" height="300"></div>`;
   body.innerHTML = CALC_GROUPS.map(([g, ids]) => `<section class="lgrp"><h2>${g}</h2><div class="lnks">${ids.map(calcLink).join("")}</div></section>`).join("");
 }
 
