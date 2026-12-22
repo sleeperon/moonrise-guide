@@ -243,9 +243,22 @@ const SQE = {
     return this.levels(S, "saint", "Церковь: навыки Святой", SQ.D().saint.filter(x => !x[2].startsWith("S") && x[2] !== "W").map(([id, n, k, v]) => ({ id, n, keys: [k], v: l => v[l - 1] || 0, w: this.useful([k], S.t), img: icon(...(SQ_STAT_IC[k[0]] || ["star"])) })), 32, 1,
       "Выделены навыки, полезные вашему роду войск.");
   },
+  skin(S) {
+    const f = SQ.force(SQP.R).f || 1, own = S.skin || {}, D = SQ.D().skins || [];
+    // на сколько процентов вырастет сила отряда от каждого облика; у полученных — сколько она потеряла бы без него
+    const L = D.map(x => { const has = !!own[x[0]], g = SQ.force(SQ.calc(Object.assign({}, S, { skin: Object.assign({}, own, { [x[0]]: has ? 0 : 1 }) }))).f / f; return { x, has, g: (has ? 1 / g - 1 : g - 1) * 100 }; }).sort((a, b) => b.g - a.g);
+    const next = L.filter(y => !y.has).slice(0, 3), shared = L.filter(y => !y.has && y.x[5]);
+    const cell = ({ x, has, g }) => `<div class="sq-c sk${has ? " own" : ""}">${sqFace(x[1])}<span><b>${esc(x[2])}</b><small>${esc((DATA.heroes.find(h => h.id === x[1]) || {}).n || "")}: ${sqList(x[3], S.t)}</small></span><div class="sq-ctl"><em class="sk-g">+${trim(Math.round(g * 10) / 10)}%</em>${this.sel("skin." + x[0], [[0, "нет"], [1, "есть"]], has ? 1 : 0)}</div></div>`;
+    return { t: "Облики героев", ic: "star", h: `<p class="sq-tip">${icon("bulb")}<span>Бонус облика получает всё войско — сразу и навсегда. Надевать облик и брать героя в марш не нужно.</span></p>
+      ${this.adds(SQ.skinStats(S), S.t)}
+      ${next.length ? `<p class="hint">Полезнее всего сейчас: ${next.map(y => `${esc(y.x[2])} (${esc((DATA.heroes.find(h => h.id === y.x[1]) || {}).n || "")}), +${trim(Math.round(y.g * 10) / 10)}% силы`).join("; ")}.</p>` : ""}
+      ${shared.length ? `<h4>За общие фрагменты</h4><p class="hint">«Фрагмент Облика Героя» подходит к любому из них: 500 дают +2% к двум статам, 1000 — +4%. По цене это одно и то же.</p><div class="sq-cells">${shared.map(cell).join("")}</div>` : ""}
+      <h4>Все облики по пользе</h4><div class="sq-cells">${L.filter(y => y.has || !y.x[5]).map(cell).join("")}</div>
+      <p class="hint">Проценты справа — прирост силы вашего отряда, оценка. Остальные облики открывают свои фрагменты из событий.</p>` };
+  },
   man(S) {
     const m = S.man, fx = S.fix, p = SQP.R.rows[0].p;
-    return { t: "Реликвии и прочее", ic: "info", h: `<p class="hint">Реликвии Святой, облики, рамки, титулы, временные баффы: сложите их проценты и впишите.</p>
+    return { t: "Реликвии и прочее", ic: "info", h: `<p class="hint">Реликвии Святой, рамки, титулы, временные баффы: сложите их проценты и впишите.</p>
       <div class="sq-form">${[["a", "Атака юнитов, %"], ["d", "Защита юнитов, %"], ["h", "ОЗ юнитов, %"], ["m", "Урон, %"], ["r", "Снижение урона, %"], ["M", "Марш, юнитов"], ["R", "Рейд, юнитов"]].map(([k, n]) => this.f(n, this.num("man." + k, m[k]))).join("")}
         ${this.f("VIP", this.sel("vip", sqRange(0, SQ.D().vip.length - 1, v => (v ? "VIP " + v : "нет")), S.vip || 0), "боевые бонусы с 9-го")}
         ${this.f("Должность", this.sel("office", [[0, "нет"], ...SQ.D().office.map((o, i) => [i + 1, o[0]])], S.office || 0))}</div>

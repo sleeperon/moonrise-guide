@@ -14,9 +14,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Гайдер">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+/* данные запрашиваем сразу, не дожидаясь стилей, шрифтов и скриптов; забирает их loadData() в js/core.js */
+var DATA_EARLY = {};
+if (location.protocol !== "file:") "meta buildings techs armies heroes items guides events icons bonus score grow squad shops tower season ally changes extra".split(" ").forEach(function (n) {
+  DATA_EARLY[n] = fetch("data/" + n + ".json"); DATA_EARLY[n].catch(function () {});
+});
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700;800&family=Nunito:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700;800&family=Nunito:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -196,6 +203,11 @@
 <script src="js/tower.js"></script>
 <script src="js/season.js"></script>
 <script src="js/ally.js"></script>
+<script src="js/week.js"></script>
+<script src="js/raid.js"></script>
+<script src="js/gather.js"></script>
+<script src="js/mobil.js"></script>
+<script src="js/boxes.js"></script>
 <script src="js/home.js"></script>
 <script src="js/pwa.js"></script>
 </body>

@@ -1717,6 +1717,41 @@ button.sh-i:hover { border-color: var(--accent); }
 .sh-d > .btn { margin-top: 8px; }
 @media (max-width: 560px) { .sh-i { grid-template-columns: 36px minmax(0, 1fr) auto; } .sh-i em { grid-column: 2 / 4; text-align: left; } .sh-i em:empty { display: none; } .sh-i .sq-sb { grid-column: 1 / 4; } .sh-b { grid-template-columns: 28px minmax(0, 1fr) auto; } .sh-b small { display: none; } }
 
+/* план недели */
+#wkRoot, .wk-col { display: grid; gap: 16px; min-width: 0; }
+.wk-c { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 9px; text-align: center; font-size: 12px; color: var(--gold); background: rgba(255,205,110,.14); }
+.wk-r { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 9px; align-items: center; font-size: 14px; }
+.wk-r .sci { width: 26px; height: 26px; display: grid; place-items: center; } .wk-r .sci img { width: 26px; height: 26px; object-fit: contain; }
+.wk-r .sci .ic { width: 18px; height: 18px; color: var(--gold); }
+.wk-r b { font-weight: 600; line-height: 1.25; } .wk-r b small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; } .wk-r em { font-style: normal; font-weight: 800; white-space: nowrap; }
+.wk-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.wk-d { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: rgba(255,255,255,.02); }
+.wk-d.on { border-color: var(--accent); background: rgba(139,123,255,.08); }
+.wk-d h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; } .wk-d h3 .ic { width: 17px; height: 17px; color: var(--gold); }
+.wk-es { display: flex; flex-wrap: wrap; gap: 6px; }
+.wk-e { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 5px; border: 1px solid var(--border); border-radius: 10px; font-size: 12.5px; line-height: 1.2; color: var(--muted); }
+.wk-e.on { color: inherit; border-color: var(--ok); } .wk-e em { font-style: normal; font-weight: 800; } .wk-e.on em { color: var(--ok); }
+.wk-e img { width: 22px; height: 22px; object-fit: contain; } .wk-e .ic { width: 16px; height: 16px; } .wk-e small { display: block; color: var(--muted); }
+.wk-s { display: grid; gap: 7px; padding-top: 9px; border-top: 1px solid var(--border); }
+.wk-d .hint { margin: 0; } .wk-d .hint img.gic { display: inline-block; height: 1.5em; width: auto; vertical-align: -.4em; }
+
+/* рейд, сбор, Всеобщий Сбор */
+#rdRoot, #gaRoot, #mbRoot { display: grid; gap: 16px; }
+.rd-b { display: block; height: 10px; } .rd-b i { height: 100%; }
+.rd-r { grid-template-columns: 34px minmax(0, 1fr) 84px; }
+.rd-t { margin: 0; font-size: 14.5px; line-height: 1.45; user-select: all; }
+
+.sk-g { font: 800 13px var(--f-num); color: var(--gold); white-space: nowrap; }
+@media (max-width: 560px) { .sq-c.sk { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; } .sq-c.sk .sq-ctl { width: auto; flex-direction: column; align-items: flex-end; gap: 2px; } .sq-c.sk .sq-ctl select { width: 84px; } }
+
+/* Всеобщий Сбор, сундуки */
+#bxRoot { display: grid; gap: 16px; }
+.lnk { padding: 0; border: 0; background: none; color: var(--accent-hi); font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+#bxOut h3 small { margin-left: 8px; color: var(--muted); font: 500 12.5px var(--f-body); }
+.mb-g { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.mb-g h3 small { display: block; color: var(--muted); font: 500 12.5px var(--f-body); }
+.mb-r em { text-align: right; } .mb-r em small { display: block; color: var(--gold); font-weight: 600; font-size: 12px; }
+
 /* главная: быстрый доступ ровными рядами */
 @media (min-width: 900px) { #homeBody .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
@@ -1725,9 +1760,9 @@ button.sh-i:hover { border-color: var(--accent); }
 }
 #homeBody .hm-e + .hint { margin-top: 10px; }
 
-/* выбор калькулятора: плитки в два ряда, на телефоне — список */
+/* выбор калькулятора: 21 плитка в три ряда, на телефоне — список */
 #calcPick { display: none; }
-@media (min-width: 1000px) { #calcTabs { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { #calcTabs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
   #calcTabs { display: none; }
   #calcPick { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; margin-bottom: 14px; padding: 12px 14px; }

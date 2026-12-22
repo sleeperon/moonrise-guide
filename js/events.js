@@ -40,10 +40,10 @@ function snapItems() {
   });
 }
 
-// [{name, desc, start, end (мс), src}] — идущие сейчас и начинающиеся в ближайшие DAYS_AHEAD дней
-function eventList(now, age) {
+// [{name, desc, start, end (мс), src}] — идущие сейчас и начинающиеся в ближайшие days дней
+function eventList(now, age, days = DAYS_AHEAD) {
   const D = DATA.events, out = [], seen = new Set();
-  const ts = now / 1000, horizon = ts + DAYS_AHEAD * 86400;
+  const ts = now / 1000, horizon = ts + days * 86400;
   for (const e of D.cyclic) {
     if (!ageOk(e.cond, age)) continue;
     const period = e.interval + e.cycle;
@@ -58,7 +58,7 @@ function eventList(now, age) {
   }
   // снимок из игры точнее прогноза: заменяет одноимённые события
   const snap = snapItems()
-    .filter(it => (it.end === null || it.end > now) && (it.start === null || it.start < now + DAYS_AHEAD * 864e5));
+    .filter(it => (it.end === null || it.end > now) && (it.start === null || it.start < now + days * 864e5));
   const result = out.filter(f => !snap.some(g => g.name === f.name && (
     f.start <= now ? (g.start === null || g.start <= now) : g.start !== null && Math.abs(g.start - f.start) < 36e5)));
   const descs = Object.fromEntries(D.cyclic.map(e => [e.name, e.desc]));

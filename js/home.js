@@ -60,11 +60,16 @@ const HOME = {
       guard: guide("Защита от нападений", "Защитный Купол", "Как не дать себя сжечь", "купол, Склад, подкрепление"),
       heal: guide("Лечение и госпиталь", "Госпиталь", "Лечение и Госпиталь", "раненых вернёте, погибших — нет"),
       healc: calc("heal", "Госпиталь", "Сколько стоит вылечить", "ресурсы и время"),
+      week: calc("week", "Книга Жнеца", "План недели", "что тратить сегодня, а что придержать"),
+      mobil: calc("mobil", "Всеобщий Сбор", "Задания Всеобщего Сбора", "какие брать и какие пропускать"),
+      raid: calc("raid", "Битва за Сумеречный Град", "Собрать рейд", "сколько слать каждому"),
+      gather: calc("gather", "Транспорт", "Сбор ресурсов", "плитки, марши и сколько войск слать"),
+      boxes: calc("boxes", "Карта выбора Героя (5★)", "Что внутри сундуков", "шансы и что выбирать"),
       res: calc("res", "Склад", "Хватит ли ресурсов", "на стройку, науку и войска"),
     };
-    const by = { grow: ["tier", G.research, G.speed, G.daily, G.shop], fight: [t ? null : G.troop, G.squad, G.stock, c >= 10 ? G.tower : null, setup(t || 1, "к чему идти"), "tier", G.march], hunt: [G.hunt, G.energy, c >= 14 || !c ? G.beasts : null, G.squad],
-      event: [G.events, G.hacks, G.score, G.speed], safe: [G.guard, G.heal, G.healc], farm: [setup(4, "транспорт, герои и Дух для сбора"), c >= 16 ? G.jade : null, G.res, G.shop] }[goal];
-    const stage = !c || c < 10 ? [G.week1, G.troop, G.ally] : c < 16 ? [G.research, G.ally, G.heroes] : c < 30 ? [G.gear, G.heroes, G.jade] : c < 36 ? [G.energy, G.gear, G.heroes] : [G.abil, G.charm, G.stock];
+    const by = { grow: ["tier", G.research, G.speed, G.daily, G.shop], fight: [t ? null : G.troop, G.squad, G.stock, c >= 10 ? G.tower : null, setup(t || 1, "к чему идти"), "tier", c >= 10 || !c ? G.raid : null, G.march], hunt: [G.hunt, G.energy, c >= 14 || !c ? G.beasts : null, G.raid, G.squad],
+      event: [G.week, G.events, G.mobil, G.hacks, G.score, G.boxes], safe: [G.guard, G.heal, G.healc], farm: [setup(4, "транспорт, герои и Дух для сбора"), G.gather, c >= 16 ? G.jade : null, G.res, G.shop] }[goal];
+    const stage = !c || c < 10 ? [G.week1, t ? G.heroes : G.troop, G.ally] : c < 16 ? [G.research, G.ally, G.heroes] : c < 30 ? [G.gear, G.heroes, G.jade] : c < 36 ? [G.energy, G.gear, G.heroes] : [G.abil, G.charm, G.stock];
     const out = [], seen = new Set();
     const add = x => { if (x === "tier") x = t ? this.tierStep(c, t) : null; if (!x || (x.key && seen.has(x.key)) || (x.key && CALC_TABS.every(y => y[0] !== x.key) && ["shop", "tower"].includes(x.key))) return; seen.add(x.key || x.t); out.push(x); };
     if (c < 10) add(stage[0]);
@@ -89,7 +94,7 @@ const HOME = {
   draw() {
     const st = this.st(), c = this.castle(), max = PLAN.maxLv(PLAN.B()[CASTLE]);
     const steps = (this.list = this.steps(c, +st.t, st.goal)), now = this.now(), shown = now.filter(x => x.tip).slice(0, 4), list = shown.length ? shown : now.slice(0, 4);
-    const tiles = [["build", "calc"], ["tech", "calc"], ["squad", "page", tImg("Зал Войны") || icon("swords"), "Отряд", "Сборка марша и его сила"], ["stock", "calc"], ["shop", "calc"], ["hunt", "calc"], ["tower", "calc"], ["ally", "calc"], ["guides", "page", tImg("Академия") || icon("book"), "Гайды", `${DATA.guides.length} гайдов клана`], ["events", "page", tImg("Славный Владыка") || icon("calendar"), "События", "Что идёт сейчас"]]
+    const tiles = [["week", "calc"], ["build", "calc"], ["tech", "calc"], ["squad", "page", tImg("Зал Войны") || icon("swords"), "Отряд", "Сборка марша и его сила"], ["stock", "calc"], ["shop", "calc"], ["raid", "calc"], ["gather", "calc"], ["hunt", "calc"], ["boxes", "calc"], ["guides", "page", tImg("Академия") || icon("book"), "Гайды", `${DATA.guides.length} гайдов клана`], ["events", "page", tImg("Славный Владыка") || icon("calendar"), "События", "Что идёт сейчас"]]
       .map(([id, k, img, n, d]) => { const x = k === "calc" && CALC_TABS.find(y => y[0] === id); return k === "calc" ? x && [k, id, (x[5] && tImg(x[5])) || icon(x[2]), x[1], x[3]] : [k, id, img, n, d]; }).filter(Boolean);
     $("#homeBody").innerHTML = `
       <div class="card hm-f">

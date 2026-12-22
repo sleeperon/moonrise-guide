@@ -189,32 +189,21 @@ function pills(root, tabs, active, onChange) {
 /* ---------- загрузка и маршруты ---------- */
 const PAGES = {};   // name → {init, inited}
 
+// без этих данных сайт не работает
+const DATA_MAIN = ["meta", "buildings", "techs", "armies", "heroes", "items", "guides"];
+// без любого из этих раздел просто покажет заглушку: расписание, иконки (build_icons.py), бонусы стройки (bonus_data.py),
+// очки событий (score_data.py), прокачка героев и Оберегов (grow_data.py), отряд (squad_data.py), магазины (shop_data.py),
+// Башня Испытаний (tower_data.py), Пылающий Поход (season_data.py), Технологии Альянса (ally_data.py),
+// что нового (changes_data.py), сбор и Всеобщий Сбор (extra_data.py)
+const DATA_MORE = ["events", "icons", "bonus", "score", "grow", "squad", "shops", "tower", "season", "ally", "changes", "extra"];
+
 async function loadData() {
-  const names = ["meta", "buildings", "techs", "armies", "heroes", "items", "guides"];
-  const got = await Promise.all(names.map(n =>
-    fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error(n); return r.json(); })));
-  names.forEach((n, i) => { DATA[n] = got[i]; });
-  // расписание необязательно: без файла раздел просто покажет заглушку
-  DATA.events = await fetch("data/events.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // игровые иконки для гайдов (build_icons.py) тоже необязательны
-  DATA.icons = await fetch("data/icons.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // бонусы стройки для калькулятора (bonus_data.py); без файла калькулятор берёт простое поле бонуса
-  DATA.bonus = await fetch("data/bonus.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // очки событий (score_data.py); без файла вкладка «Очки событий» покажет заглушку
-  DATA.score = await fetch("data/score.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // прокачка героев, Оберегов и Святой (grow_data.py)
-  DATA.grow = await fetch("data/grow.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // бонусы отряда: снаряжение, герои, Духи, здания (squad_data.py)
-  DATA.squad = await fetch("data/squad.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // магазины: товары и их ценность в алмазах (shop_data.py)
-  DATA.shops = await fetch("data/shops.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // Башня Испытаний (tower_data.py)
-  DATA.tower = await fetch("data/tower.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // сезон «Пылающий Поход» (season_data.py) и Технологии Альянса (ally_data.py)
-  DATA.season = await fetch("data/season.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  DATA.ally = await fetch("data/ally.json").then(r => r.ok ? r.json() : null).catch(() => null);
-  // что нового в обновлении (changes_data.py)
-  DATA.changes = await fetch("data/changes.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // все файлы разом: по очереди каждый ждал бы ответа на предыдущий; запросы уже начаты в <head> (index.html)
+  const get = n => (window.DATA_EARLY && window.DATA_EARLY[n]) || fetch(`data/${n}.json`);
+  await Promise.all([
+    ...DATA_MAIN.map(n => get(n).then(r => { if (!r.ok) throw new Error(n); return r.json(); }).then(d => { DATA[n] = d; })),
+    ...DATA_MORE.map(n => get(n).then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => { DATA[n] = d; })),
+  ]);
 }
 
 function route() {

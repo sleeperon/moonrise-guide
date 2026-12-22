@@ -159,6 +159,8 @@ const SQ = {
     for (const k of ["M", "R"]) if (+m[k]) acc[k] = +m[k];
     return acc;
   },
+  // облики героев: бонус действует сразу после получения и на всех, даже если героя нет в марше
+  skinStats(S) { const acc = {}; for (const [id, , , st] of this.D().skins || []) if ((S.skin || {})[id]) this.add(acc, st); return acc; },
   office(S) { const o = this.D().office[(S.office || 0) - 1]; return o ? o[1] : {}; },
 
   // все источники: [id, название, бонусы]
@@ -182,6 +184,7 @@ const SQ = {
     add("charm", "Обереги", this.charmStats(S));
     add("home", "Герои Развития", this.homeStats(S));
     add("bond", "Связи героев", this.bondStats(S));
+    add("skin", "Облики героев", this.skinStats(S));
     add("acad", "Академия", this.acadStats(S));
     add("saint", "Церковь", this.saintStats(S));
     add("glory", "Престиж", this.gloryStats(S));
@@ -268,7 +271,7 @@ const SQ = {
   /* ---------- состояния ---------- */
   empty(t = 1) {
     return { v: 1, n: "Мой отряд", t, tier: 10, cnt: 0, rows: [], castle: 30, hall: 30, hero: [null, null, null, null, null], beast: null, help: null, eq: {},
-      jade: [], ref: [0, 0, 0, 0, 0, 0], charm: { n: {}, ex: {} }, home: {}, bond: {}, acad: 0, saint: { l: 0, c: {} }, glory: { l: 0, c: {} },
+      jade: [], ref: [0, 0, 0, 0, 0, 0], charm: { n: {}, ex: {} }, home: {}, bond: {}, skin: {}, acad: 0, saint: { l: 0, c: {} }, glory: { l: 0, c: {} },
       honor: { l: 0, c: {} }, trove: 0, ally: 0, lord: 0, vip: 0, office: 0, man: {}, fix: { on: false } };
   },
   // чужие (из ссылки) и старые данные: собираем отряд заново, берём только известные поля и числа в допустимых пределах
@@ -312,6 +315,7 @@ const SQ = {
     o.charm.n = map(ch.n, k => ["4", "5", "6", "7"].includes(k), 200);
     for (const h in obj(ch.ex)) { const x = arr(ch.ex[h]), r = int(x[0], 5); if (D.charms[h] && r) o.charm.ex[h] = [r, [0, 2, 4, 6].includes(+x[1]) ? +x[1] : 0]; }
     for (const h in obj(S.home)) if (D.heroes[h]) o.home[h] = int(S.home[h], D.heroes[h].f.length - 1);
+    o.skin = map(S.skin, k => (D.skins || []).some(x => String(x[0]) === k), 1);
     o.bond = map(S.bond, k => !!D.bonds[k], k => D.bonds[k].lv.length);
     for (const [k, max] of [["saint", 32], ["glory", 50], ["honor", 90]]) {
       const x = obj(S[k]), ids = new Set(D[k].map(r => String(r[0])));

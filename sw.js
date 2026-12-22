@@ -4,7 +4,7 @@
 
 const CORE = "gaider-core-v1", MEDIA = "gaider-media-v1";
 const DATA_FILES = ["meta", "buildings", "techs", "armies", "heroes", "items", "guides", "events", "icons",
-  "bonus", "score", "grow", "squad", "shops", "tower", "season", "ally", "changes"].map(n => `data/${n}.json`);
+  "bonus", "score", "grow", "squad", "shops", "tower", "season", "ally", "changes", "extra", "boxes"].map(n => `data/${n}.json`);
 
 // при установке: страница, все её скрипты и стили (по index.html) и данные
 self.addEventListener("install", e => {

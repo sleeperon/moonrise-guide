@@ -1096,8 +1096,8 @@ function unitCalc(body, mode) {
 }
 
 // порядок и группы: на компьютере — плитки, на телефоне — один список
-const CALC_GROUPS = [["Город", ["build", "tech", "train", "heal", "speed", "res"]], ["Прокачка", ["grow", "talent", "refine", "stock", "shop"]],
-  ["Бой", ["hunt", "tower", "season"]], ["Клан и события", ["ally", "score"]]];
+const CALC_GROUPS = [["Город", ["build", "tech", "train", "heal", "speed", "res"]], ["Ресурсы", ["gather", "stock", "shop", "boxes"]], ["Прокачка", ["grow", "talent", "refine"]],
+  ["Бой", ["raid", "hunt", "tower", "season"]], ["Клан и события", ["week", "score", "mobil", "ally"]]];
 function calcPic(id) { const t = CALC_TABS.find(x => x[0] === id) || CALC_TABS[0]; return (t[5] && tImg(t[5])) || icon(t[2]); }
 
 PAGES.calc = {

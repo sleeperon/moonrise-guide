@@ -121,7 +121,7 @@ const SQP = {
         <ul>
           <li><b>Бонусы</b> — из таблиц игры: складываются «всем юнитам» и «своему роду», как в отчёте о бое.</li>
           <li><b>Формулы боя в данных игры нет</b>, её считает сервер. Сила здесь — оценка: удар × стойкость. Она честно сравнивает отряды между собой, но не предсказывает точные потери.</li>
-          <li><b>Не учтены:</b> особые эффекты Духов (показаны списком), урон Тактического Манёвра, облики, рамки, титулы и Реликвии Святой — их проценты впишите в «Реликвии и прочее».</li>
+          <li><b>Не учтены:</b> особые эффекты Духов (показаны списком), урон Тактического Манёвра, рамки, титулы и Реликвии Святой — их проценты впишите в «Реликвии и прочее».</li>
           <li><b>Цена шагов</b> — из таблиц игры. Для «выгоднее всего» материалы переведены в очки событий: Усилитель — 1 000, Редкий — 5 000, Точный — 10 000, опыт вещей — 10 за единицу, ускорения — 15 за минуту. Цен Пробуждения, Духов и Наследия в таблицах нет; у Яшмы и Даров другая шкала — их сравнивайте сами.</li>
           <li><b>Не сверено с экраном игры:</b> раскладка генов Духа — наша, самая выгодная по Атаке и Защите; Наследие, Технологии Альянса и Навыки Владыки — доля от максимума.</li>
           <li><b>Точнее всего</b> — вписать свои проценты из отчёта о бое: «Реликвии и прочее» → «Статы из отчёта».</li>
@@ -161,6 +161,7 @@ const SQP = {
     const lvT = g => { const v = [g.l, ...Object.values(g.c)].filter(x => x != null); const a = Math.min(...v), b = Math.max(...v); return b ? (a === b ? `${b} ур.` : `${a}–${b} ур.`) : ""; };
     const refV = S.ref.filter(Boolean);
     const gemSt = SQ.groupStats(S, "gem" + own), gem2 = {}; others.forEach(x => SQ.add(gem2, SQ.groupStats(S, "gem" + x)));
+    const skinN = Object.values(S.skin || {}).filter(Boolean).length;
     const manN = Object.values(S.man || {}).filter(x => +x).length, techN = Object.keys(S.tech || {}).length;
     const sec = (ic, n, body, cls) => `<section class="sq-sec"><h3>${icon(ic)}${n}</h3><div class="${cls}">${body}</div></section>`;
     return sec("crown", "Герои и Дух в марше", heroes + beast(S.beast, "beast", "Дух Зверя") + beast(S.help, "help", "Помощник"), "sq-heroes")
@@ -178,7 +179,8 @@ const SQP = {
       + sec("gem", "Герои без марша",
         this.tile("charm", gimg("item", 314001) || icon("horseshoe"), "Обереги", charmN || exN ? `${charmN} шт., особых ${exN}` : "", this.part("charm"))
         + this.tile("home", sqFace(506560), "Герои Развития", homeN ? `${homeN} ${plural(homeN, "герой", "героя", "героев")}` : "", this.part("home"))
-        + this.tile("bond", icon("heal"), "Связи героев", bondN ? `${bondN} из ${D.bonds.length}` : "", this.part("bond")), "sq-tiles")
+        + this.tile("bond", icon("heal"), "Связи героев", bondN ? `${bondN} из ${D.bonds.length}` : "", this.part("bond"))
+        + this.tile("skin", tImg("Карта выбора Героя (5★)") || icon("star"), "Облики героев", skinN ? `${skinN} ${plural(skinN, "облик", "облика", "обликов")}` : "", this.part("skin")), "sq-tiles")
       + sec("castle", "Крепость и Владыка",
         this.tile("acad", gimg("bld", 403000) || icon("flask"), "Академия", S.tech ? `${techN} ${plural(techN, "технология", "технологии", "технологий")}` : S.acad ? `изучено до ${S.acad} ур.` : "", this.part("acad"))
         + this.tile("trove", tImg("Маска Бездны") || icon("crown"), "Наследие Предков", S.trove ? `${S.trove}%` : "", this.part("trove"))
