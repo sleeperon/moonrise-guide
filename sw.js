@@ -3,7 +3,7 @@
    заменили картинку под тем же именем — поднимите номер в MEDIA, иначе у игроков останется прежняя. */
 "use strict";
 
-const CORE = "gaider-core-v1", MEDIA = "gaider-media-v2";
+const CORE = "gaider-core-v1", MEDIA = "gaider-media-v3";
 const DATA_FILES = ["meta", "buildings", "techs", "armies", "heroes", "items", "guides", "events", "icons",
   "bonus", "score", "grow", "squad", "shops", "tower", "season", "ally", "changes", "extra", "boxes"].map(n => `data/${n}.json`);
 

@@ -1,5 +1,7 @@
 /* Гайды: список из data/guides.json и рендер Markdown в «журнальную» страницу:
-   обложка с главной иконкой → «Коротко» (чек-лист) → разделы карточками. Внутри раздела:
+   обложка с главной иконкой → «Коротко» (пункты с картинками) → разделы карточками: картинка, название,
+   первая фраза; подробности открываются нажатием (короткий гайд открыт сразу). Внутри раздела:
+   лента крупных картинок того, о чём речь,
    пункты с жирным началом → плитки с крупной иконкой, нумерованный список → шаги,
    цитата → совет / предупреждение / сноска об источнике, длинная таблица → свёрнута до 8 строк.
    Разметка для авторов — в guides/README.md. */
@@ -135,6 +137,11 @@ function mdBlocks(md) {
 const BOLD_LEAD = /^\*\*([^*]+)\*\*\s*[:—–-]?\s*/;
 const KEY_SEC = /^(коротко|главное|кратко|вкратце|самое главное|итог)/i;
 
+// «Коротко»: слева картинка первого термина, справа фраза целиком
+function keyHtml(items) {
+  return `<ul class="keys">${items.map(x => { const [ic, h] = pullIcon(iconize(mdInline(x))); return `<li><span class="tl-ic${ic ? "" : " none"}">${ic || icon("check")}</span><div>${h}</div></li>`; }).join("")}</ul>`;
+}
+
 function tilesHtml(items) {
   const avg = items.reduce((s, x) => s + x.length, 0) / items.length;
   return `<div class="tiles${avg > 190 ? " one" : ""}">` + items.map(x => {
@@ -154,7 +161,7 @@ function tilesHtml(items) {
 function listHtml(b, key) {
   if (b.ordered)
     return `<ol class="steps">${b.items.map((x, i) => `<li><span class="sn">${i + 1}</span><div>${iconize(mdInline(x))}</div></li>`).join("")}</ol>`;
-  if (key) return `<ul class="checks">${b.items.map(x => `<li>${icon("check")}<div>${iconize(mdInline(x))}</div></li>`).join("")}</ul>`;
+  if (key) return keyHtml(b.items);
   if (b.items.length >= 2 && b.items.filter(x => BOLD_LEAD.test(x)).length / b.items.length >= 0.6) return tilesHtml(b.items);
   return `<ul class="dots">${b.items.map(x => `<li>${iconize(mdInline(x))}</li>`).join("")}</ul>`;
 }
@@ -184,7 +191,29 @@ function blockHtml(b, key) {
   return listHtml(b, key);
 }
 
-/* весь гайд: { title, lead, pre, secs:[{title, html, key, badge}] } */
+/* ---------- картинки разделов ---------- */
+// если в разделе нет ни одного термина с картинкой — подбираем по словам: крупные картинки заданий (gimg "tk")
+const SEC_PIC = [[/ошиб|не делайте|частые|путаниц/i, 7], [/совет|приём|хитрост|лайфхак/i, 37], [/ускор|быстр|врем/i, 30], [/очк|рейтинг|мест|ступен/i, 14],
+  [/наград|подар|приз|пропуск/i, 9], [/покуп|цен|дешев|обмен|магазин/i, 17], [/геро/i, 2], [/звёзд|уров|прокач|повыш/i, 3], [/ресурс|запас|сбор/i, 28],
+  [/альянс|клан|вместе|помощ/i, 8], [/войск|бой|атак|удар|войн/i, 11], [/энерги/i, 15], [/развед|карт/i, 37], [/порядок|шаг|план|расписан|когда|день|дни/i, 37], [/./, 7]];
+const rawText = bs => bs.map(b => b.k === "table" ? [b.head, ...b.body].map(r => r.join(" ")).join(" ") : b.k === "list" ? b.items.join(" ") : b.s).join("\n");
+// первая фраза раздела — под названием закрытой карточки
+function secTease(bs) {
+  const b = bs.find(x => x.k === "p" || x.k === "list" || (x.k === "quote" && !/^(\[!src\]|по опыту|источник|данные|сверено)/i.test(x.s)));
+  if (!b) return bs.some(x => x.k === "table") ? "Таблица" : "";
+  const L = b.k === "list" ? b.items : [b.s.replace(/^\[!\w+\]\s*/, "")];
+  const heads = L.map(x => (x.match(BOLD_LEAD) || [])[1]).filter(Boolean);
+  return plainText(heads.length > 2 ? heads.map(h => h.replace(/[.:]\s*$/, "")).join(" · ") : L[0]).trim();
+}
+// лента «о чём речь»: до шести крупных картинок; в плитках картинки уже есть
+function secStrip(bs) {
+  if (bs.some(b => b.k === "list" && !b.ordered && b.items.length > 1 && b.items.filter(x => BOLD_LEAD.test(x)).length / b.items.length >= 0.6)) return "";
+  const seen = new Set(), L = termStats(rawText(bs)).filter(x => !seen.has(x.t.src) && seen.add(x.t.src));
+  if (L.length < 3) return "";
+  return `<div class="gpics">${L.sort((a, b) => b.n - a.n).slice(0, 6).sort((a, b) => a.first - b.first).map(({ t }) => `<figure>${gameImg(t)}<figcaption>${esc(t.t)}</figcaption></figure>`).join("")}</div>`;
+}
+
+/* весь гайд: { title, lead, pre, words, secs:[{title, html, key, pic, tease}] } */
 function guideParts(g) {
   const blocks = mdBlocks(g.md);
   const pre = [], secs = [];
@@ -204,9 +233,19 @@ function guideParts(g) {
     s.head = h;
     s.badge = s.key ? icon("star") : ic || `<b>${++n}</b>`;
     if (!s.key && ic) n++;
-    s.html = s.blocks.map(b => blockHtml(b, s.key)).join("\n");
+    s.html = (s.key ? "" : secStrip(s.blocks)) + s.blocks.map(b => blockHtml(b, s.key)).join("\n");
   });
-  return { title, lead, pre: pre.map(b => blockHtml(b, false)).join("\n"), secs };
+  // картинка раздела: из названия → самый частый термин текста, которого ещё не было → по словам названия
+  const used = new Set();
+  secs.filter(s => !s.key).forEach(s => {
+    const byN = L => L.map(x => x.t).find(t => !used.has(t.src));
+    const t = byN(termStats(s.title).sort((a, b) => a.first - b.first)) || byN(termStats(rawText(s.blocks)).filter(x => x.n > 1).sort((a, b) => b.n - a.n));
+    if (t) used.add(t.src);
+    s.pic = t ? gameImg(t) : gimg("tk", String(SEC_PIC.find(([re]) => re.test(s.title))[1])) || icon("book");
+    s.tease = secTease(s.blocks);
+  });
+  const words = secs.filter(s => !s.key).reduce((a, s) => a + rawText(s.blocks).split(/\s+/).length, 0);
+  return { title, lead, words, pre: pre.map(b => blockHtml(b, false)).join("\n"), secs };
 }
 
 /* Совместимость: простой рендер Markdown одним куском (используют подсказки других страниц). */
@@ -299,6 +338,10 @@ PAGES.guides = {
       const g = G[i], s = secOf(g), P = guideParts(g);
       store("guide", g.slug);
       const secBtn = (x, j) => `<button type="button" data-s="${j}"><span class="ob">${x.badge}</span><span>${x.head}</span></button>`;
+      const more = P.secs.filter(x => !x.key).length, wide = P.words < 330 || more < 2;   // короткий гайд читают целиком
+      const secHtml = (x, j) => x.key ? `<section class="gs key" id="gs-${j}"><h2><span>${x.head}</span></h2>${x.html}</section>`
+        : `<details class="gs" id="gs-${j}" ${wide ? "open" : ""}><summary><span class="gs-p">${x.pic}</span><span class="gs-t"><h2>${x.head}</h2>${x.tease ? `<small>${esc(x.tease)}</small>` : ""}</span></summary><div class="gs-in">${x.html}</div></details>`;
+      const keyN = P.secs.length - more;
       const prev = G[i - 1], next = G[i + 1];
       const pn = (j, dir) => G[j] ? `<button type="button" class="pn-b ${dir}" data-i="${j}">
           <span class="pn-l">${dir === "prev" ? `${icon("back")}Назад` : `Дальше${icon("arrow")}`}</span>
@@ -308,12 +351,12 @@ PAGES.guides = {
           <article class="guide md">
             <header class="ghero"><div class="gh-ic">${gIcon(g, "big")}</div>
               <div class="gh-b"><h1>${mdInline(P.title)}</h1>${P.lead ? `<p class="gh-lead">${iconize(mdInline(P.lead))}</p>` : ""}</div>
-              ${secPic(s)}
+              <div class="gh-art">${secPic(s)}${gIcon(g, "big")}</div>
             </header>
-            ${P.secs.length > 2 ? `<nav class="otoc-m" aria-label="Разделы гайда">${P.secs.map(secBtn).join("")}</nav>` : ""}
             ${P.pre ? `<section class="gs">${P.pre}</section>` : ""}
-            ${P.secs.map((x, j) => `<section class="gs${x.key ? " key" : ""}" id="gs-${j}">
-              <h2><span class="sb">${x.badge}</span><span>${x.head}</span></h2>${x.html}</section>`).join("\n")}
+            ${P.secs.slice(0, keyN).map(secHtml).join("")}
+            ${more > 1 ? `<div class="gs-all"><h2>Подробнее</h2>${wide ? "" : `<button type="button" class="btn ghost s" data-gall>Раскрыть всё</button>`}</div>` : ""}
+            ${P.secs.slice(keyN).map((x, j) => secHtml(x, j + keyN)).join("\n")}
             <nav class="pn">${pn(i - 1, "prev")}${pn(i + 1, "next")}</nav>
           </article>
           <aside class="gside">
@@ -326,10 +369,20 @@ PAGES.guides = {
       $(".pn").onclick = goGuide;
       const goSec = e => {
         const b = e.target.closest("[data-s]");
-        if (b) $("#gs-" + b.dataset.s).scrollIntoView({ behavior: "smooth", block: "start" });
+        if (!b) return;
+        const el = $("#gs-" + b.dataset.s);
+        el.open = true;
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
       };
-      $$(".otoc-m, #gOtoc").forEach(n => { n.onclick = goSec; });
+      $$("#gOtoc").forEach(n => { n.onclick = goSec; });
       $(".guide").addEventListener("click", e => {
+        const all = e.target.closest("[data-gall]");
+        if (all) {
+          const D = $$(".guide details.gs"), on = D.some(d => !d.open);
+          D.forEach(d => { d.open = on; });
+          all.textContent = on ? "Свернуть всё" : "Раскрыть всё";
+          return;
+        }
         const b = e.target.closest(".more-rows");
         if (!b) return;
         b.previousElementSibling.classList.remove("clip");
@@ -341,7 +394,7 @@ PAGES.guides = {
         spy = new IntersectionObserver(es => {
           es.filter(e => e.isIntersecting).forEach(e => {
             const j = e.target.id.slice(3);
-            $$("#gOtoc [data-s], .otoc-m [data-s]").forEach(b => b.setAttribute("aria-current", b.dataset.s === j));
+            $$("#gOtoc [data-s]").forEach(b => b.setAttribute("aria-current", b.dataset.s === j));
           });
         }, { rootMargin: "-20% 0px -70% 0px" });
         $$(".gs[id]").forEach(n => spy.observe(n));
@@ -355,8 +408,11 @@ PAGES.guides = {
       open(i);
       if (!sec) return;
       const want = norm(sec);
-      const h = $$(".guide .gs[id] > h2").find(x => norm(x.textContent).includes(want) || want.includes(norm(x.textContent).trim()));
-      if (h) setTimeout(() => h.parentElement.scrollIntoView({ behavior: "smooth", block: "start" }), 450);
+      const h = $$(".guide .gs[id] h2").find(x => norm(x.textContent).includes(want) || want.includes(norm(x.textContent).trim()));
+      if (!h) return;
+      const el = h.closest(".gs");
+      el.open = true;
+      setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 450);
     };
     this.show();
   },

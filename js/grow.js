@@ -86,6 +86,7 @@ function growView(body) {
       ${list.map(([id, v]) => `<label class="srow"><span class="sci">${gimg("item", id, "ch") || icon("gem")}</span>
         <span class="scn">${esc(growName(id))}<small>${fmt(v)} опыта за 1</small></span>
         <input type="number" inputmode="numeric" min="0" step="1" data-gh="${id}" value="${esc(st.have[id] ?? "")}" placeholder="0"></label>`).join("")}`
+        + bagNote()
       : `<p class="hint ih">${icon("info")}<span>Опыт героя копится сам (Кампания, Холм Героев, награды) — здесь только сколько его нужно и какие Манускрипты понадобятся на прорывах.</span></p>`;
   }
   function draw() {

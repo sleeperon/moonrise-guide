@@ -96,10 +96,14 @@ function $$(sel, root) { return Array.from((root || document).querySelectorAll(s
 function html(el, s) { el.innerHTML = s; return el; }
 function norm(s) { return String(s || "").toLowerCase().replace(/ё/g, "е"); }
 
+// поля «есть в запасе» у расчётов общие: их подставляет и забирает js/bag.js; во время примера всё живёт в памяти (js/demo.js)
 function store(key, val) {
+  if (typeof DEMO !== "undefined" && DEMO.on) return DEMO.store(key, val);
+  const bag = typeof BAG !== "undefined" ? BAG : null;
   try {
-    if (val === undefined) return JSON.parse(localStorage.getItem("gaider." + key));
+    if (val === undefined) { const v = JSON.parse(localStorage.getItem("gaider." + key)); return bag ? bag.pull(key, v) : v; }
     localStorage.setItem("gaider." + key, JSON.stringify(val));
+    if (bag) bag.push(key, val);
   } catch (e) { return null; }
 }
 
@@ -124,7 +128,20 @@ function addCost(a, b, mult) {
 }
 // плитка-показатель: ic — имя иконки (или готовый HTML картинки), icCls — её цвет
 // подпись, которая повторяет число («2 000» под «2 000» или «16 400 000» под «16,4 млн»), уходит во всплывающую подсказку
+/* Игровые картинки вместо серых значков: имя → [вид, номер] из data/icons.json (build_icons.py) */
+const PIC = { time: ["tk", 30], ap: ["tk", 16], energy: ["tk", 15], heroes: ["tk", 2], gear: ["tk", 11], gems: ["tk", 17], cart: ["tk", 28], loot: ["tk", 9],
+  scales: ["tk", 36], note: ["tk", 37], beasts: ["tk", 38], research: ["tk", 1], build: ["tk", 3], train: ["tk", 27], soul: ["tk", 39], heal: ["bld", 411000], castle: ["bld", 400000] };
+"power atk def cup score cal rally ally list team gift hero march chest vip oracle beast medal".split(" ").forEach(k => { PIC[k] = PIC[k] || ["pic", k]; });
+const pic = (n, cls) => (PIC[n] ? gimg(PIC[n][0], String(PIC[n][1]), cls) : "");
+// показатель → картинка: одна и та же во всех расчётах
+const STAT_PIC = { "Время": "time", "На одного": "time", "Срок": "cal", "Таймеры": "time", "Нужно закрыть": "time", "Потратить": "time", "Весь запас": "chest", "Перебор": "scales",
+  "Сила": "power", "Сила войск": "power", "Сила отряда": "power", "Рекомендуемая сила": "power", "Атака": "atk", "Защита": "def", "ОЗ": "heal", "Марш": "march", "Рейд": "rally",
+  "Слать каждому": "march", "Соберётся": "rally", "Увезёт": "cart", "Чистый сбор": "cart", "Походов": "march", "Вердикт": "scales", "Хватает": "scales", "Не хватает": "scales",
+  "Ступеней наград": "cup", "Ступень наград": "cup", "Очки этапа": "score", "Берите": "list", "Хватит запасов на": "cup", "Вкладов от клана": "ally", "Очков Альянса": "ally",
+  "Пройдено": "cup", "Пройдено уровней": "cup", "Дойдёте до": "medal", "Отряд дойдёт до": "medal", "Ценность": "gems", "Награды": "gems", "Нужно опыта": "note", "Даст": "power", "В среднем": "gems",
+  "Пробуждение героя": "heroes", "За прохождение": "medal" };
 function stat(k, v, s, cls, ic, icCls) {
+  if (ic && ic[0] !== "<") ic = pic(STAT_PIC[k] || (/^За \d/.test(k) ? "gems" : /^Слать/.test(k) ? "march" : "")) || ic;
   const raw = /^[+−-]?[\d\s\u00a0\u202f]+$/.test(String(s || "")) ? s : "";
   if (raw) s = "";
   return `<div class="stat ${cls || ""}"${raw ? ` title="${raw}"` : ""}>${ic ? `<span class="si">${ic[0] === "<" ? ic : icon(ic, icCls)}</span>` : ""}<div class="k">${esc(k)}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</div>`;
@@ -252,7 +269,7 @@ const SUB_PIC = { squad: "Стрелки", setups: "Пехота", guides: "Оп
 function subnav() {
   $$(".sub").forEach(n => {
     n.innerHTML = SUBNAV[n.dataset.sub].map(([h, t]) =>
-      `<a href="#${h}"><span class="sp">${tImg(SUB_PIC[h] || "") || icon("spark")}</span>${t}</a>`).join("");
+      `<a href="#${h}"><span class="sp">${tImg(SUB_PIC[h] || "") || pic(h === "ref-news" ? "gift" : "") || icon("spark")}</span>${t}</a>`).join("");
   });
 }
 
@@ -267,6 +284,7 @@ window.addEventListener("error", e => {
 }, true);
 
 function route() {
+  if (typeof DEMO !== "undefined" && location.hash !== "#calc-" + DEMO.id) DEMO.stop();   // ушли со страницы — пример закончился
   const [, page, tab] = (location.hash.slice(1) || "home").match(/^([a-z]*)[-/]?(.*)$/i);
   const name = PAGES[page] ? page : "home", p = PAGES[name];
   $$("main > section").forEach(s => { s.hidden = s.dataset.page !== name; });

@@ -77,8 +77,13 @@ CALC_VIEWS.tower = function towerView(body) {
   fold($("#twAll"), "Вся Башня", "Медали и где прибавить легче");
 
   const list = () => {
-    $("#twL").innerHTML = L.map(tw => `<label class="tw-i ${tw.id === +st.sel ? "on" : ""}" data-tws="${tw.id}"><span class="tw-im">${img(tw)}</span><span class="tw-n"><b>${esc(short(tw))}</b><small>${TOWER_DAY[tw.day]}</small></span>
-      <input type="number" inputmode="numeric" min="0" max="${tw.f.length}" data-tw="${tw.id}" value="${at(tw) || ""}" placeholder="0" aria-label="${esc(tw.n)}: пройдено"><em>${est[tw.id] !== undefined ? `≈ ${est[tw.id]}` : `из ${tw.f.length}`}</em></label>`).join("");
+    // на виду — сегодняшние, выбранное и уже вписанные; остальные под кнопкой
+    const day = new Date().getDay() || 7, near = L.filter(tw => tw.day === day || tw.id === +st.sel || at(tw)), rest = L.filter(tw => !near.includes(tw));
+    const row = tw => `<label class="tw-i ${tw.id === +st.sel ? "on" : ""}" data-tws="${tw.id}"><span class="tw-im">${img(tw)}</span><span class="tw-n"><b>${esc(short(tw))}</b><small>${TOWER_DAY[tw.day]}</small></span>
+      <input type="number" inputmode="numeric" min="0" max="${tw.f.length}" data-tw="${tw.id}" value="${at(tw) || ""}" placeholder="0" aria-label="${esc(tw.n)}: пройдено"><em>${est[tw.id] !== undefined ? `≈ ${est[tw.id]}` : `из ${tw.f.length}`}</em></label>`;
+    $("#twL").innerHTML = near.map(row).join("") + (rest.length ? `<details class="opt" ${st.open ? "open" : ""}><summary>${near.length ? "Остальные Испытания" : "Все Испытания"} <b class="wk-c">${rest.length}</b></summary>${rest.map(row).join("")}</details>` : "");
+    const d = $("#twL details");
+    if (d) d.ontoggle = () => { st.open = d.open; store("tower", st); };
   };
 
   function detail() {

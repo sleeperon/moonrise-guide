@@ -142,14 +142,19 @@ CALC_VIEWS.week = body => {
     const ord = Object.values(WEEK_GROUPS), at = g => (ord.includes(g.t) ? ord.indexOf(g.t) : 99);
     many.sort((a, b) => at(a) - at(b));
     one.sort((a, b) => /^min:/.test(b[3]) - /^min:/.test(a[3]));
+    // на виду — ускорители, Энергия и Очки Действия; остальное копят реже, оно под кнопкой
+    const main = one.filter(r => /^(min:|ap$|energy$)/.test(r[3])), etc = one.filter(r => !main.includes(r));
+    if (etc.length) many.push({ t: "Прочее", rows: etc });
+    const more = many.reduce((s, g) => s + g.rows.filter(r => sc.inp[r[0]] > 0).length, 0);
     $("#wkIn").innerHTML = `<h2>${icon("gem")}Что накопили</h2>
       <label class="fl">План на<select data-wd>${sqOpts([[3, "3 дня"], [7, "неделю"], [14, "две недели"]], +st.days)}</select></label>
-      <div class="sgrp"><label class="srow"><span class="sci">${icon("hourglass")}</span><span class="scn">Общие ускорители<small>часов</small></span>
-        <input type="number" inputmode="decimal" min="0" data-any value="${st.any ? Math.round(st.any / 6) / 10 : ""}" placeholder="0"></label>${one.map(field).join("")}</div>
-      ${many.map(g => { const n = g.rows.filter(r => sc.inp[r[0]] > 0).length; return `<details class="sh-d" data-wo="${esc(g.t)}" ${st.open[g.t] ? "open" : ""}><summary>${scIcon(g.rows[0][3])}${esc(g.t)}${n ? ` <b class="wk-c">${n}</b>` : ""}</summary>
-        ${g.get ? `<p class="hint">Только то, что ещё в сундуках и письмах: очки дают за получение.</p>` : ""}<div class="sgrp">${g.rows.map(field).join("")}</div></details>`; }).join("")}
-      <div class="row"><button type="button" class="btn ghost s" data-wclear>${icon("back")}Очистить запасы</button></div>
-      <p class="hint">Запас общий с «Очками событий». Серверу ${fmt(serverAge(now))} дн. — меняется в разделе «События».</p>`;
+      <div class="sgrp"><label class="srow"><span class="sci">${pic("time", "ch") || icon("hourglass")}</span><span class="scn">Общие ускорители<small>часов</small></span>
+        <input type="number" inputmode="decimal" min="0" data-any value="${st.any ? Math.round(st.any / 6) / 10 : ""}" placeholder="0"></label>${main.map(field).join("")}</div>
+      <details class="opt" data-wo="more" ${st.open.more ? "open" : ""}><summary>Материалы, фрагменты и прочее${more ? ` <b class="wk-c">${more}</b>` : ""}</summary>${many.map(g => { const n = g.rows.filter(r => sc.inp[r[0]] > 0).length; return `<details class="sh-d" data-wo="${esc(g.t)}" ${st.open[g.t] ? "open" : ""}><summary>${scIcon(g.rows[0][3])}${esc(g.t)}${n ? ` <b class="wk-c">${n}</b>` : ""}</summary>
+        ${g.get ? `<p class="hint">Только то, что ещё в сундуках и письмах: очки дают за получение.</p>` : ""}<div class="sgrp">${g.rows.map(field).join("")}</div></details>`; }).join("")}</details>
+      ${bagNote()}
+      <div class="row"><button type="button" class="btn ghost s" data-wclear>${icon("back")}Очистить запас</button></div>
+      <p class="hint">Серверу ${fmt(serverAge(now))} дн. — меняется в разделе «События».</p>`;
   }
 
   const day = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "long" }), hm = evFmtTime;
@@ -162,13 +167,13 @@ CALC_VIEWS.week = body => {
     const known = new Set(W.flatMap(w => w.src.flatMap(rid => (R[rid] || { rows: [] }).rows.map(r => r[0])))), inp = {};
     for (const k in sc.inp) if (known.has(k)) inp[k] = sc.inp[k];
     const P = WEEK.solve(W, G, inp, +st.any || 0), any = P.stock.length > 0, left = P.stock.map(s => [s.k, P.left[s.k], s.n]).filter(([, n, all]) => n >= 1 && n > all * .05);
-    const reached = P.tiers.reduce((s, t) => s + t.n, 0), icoOf = k => { for (const w of W) for (const rid of w.src) { const r = (R[rid] || { rows: [] }).rows.find(r => r[0] === k); if (r) return scIcon(r[3]); } return icon("hourglass"); };
+    const reached = P.tiers.reduce((s, t) => s + t.n, 0), icoOf = k => { for (const w of W) for (const rid of w.src) { const r = (R[rid] || { rows: [] }).rows.find(r => r[0] === k); if (r) return scIcon(r[3]); } return pic("time", "ch") || icon("hourglass"); };
     // чего чуть-чуть не хватает: ближайшая ступень, которую запас уже начал
     const near = P.tiers.map((t, j) => ({ t, j, f: t.next ? t.p / t.next : 0 })).filter(o => o.f >= .5).sort((a, b) => b.f - a.f).slice(0, 3);
-    $("#wkOut").innerHTML = `<div class="ohead"><div class="otile">${icon("calendar")}</div><div><h2>План на ${{ 3: "3 дня", 7: "неделю", 14: "две недели" }[st.days]}</h2><div class="olv"><span class="mutedc">${W.length} ${plural(W.length, "этап", "этапа", "этапов")} с наградами за очки</span></div></div></div>
+    $("#wkOut").innerHTML = `<div class="ohead"><div class="otile">${pic("cal") || icon("calendar")}</div><div><h2>План на ${{ 3: "3 дня", 7: "неделю", 14: "две недели" }[st.days]}</h2><div class="olv"><span class="mutedc">${W.length} ${plural(W.length, "этап", "этапа", "этапов")} с наградами за очки</span></div></div></div>
       ${any ? `<div class="stats">${stat("Ступеней наград", fmt(reached), "по всем событиям", "big", "star", "c-gold")}${stat("Награды", `≈ ${fmtShort(P.value)}`, "в алмазах", "", gimg("item", 106001) || "gem", "c-accent")}</div>
         ${P.value > P.nowV * 1.05 ? `<p class="sq-tip">${icon("bulb")}<span>${P.nowV > 0 ? `Потратить всё прямо сейчас — вышло бы ≈ ${fmtShort(P.nowV)}. План выгоднее <b>в ${sqTimes(P.value / P.nowV)}</b>.` : "Сейчас тратить рано: в идущих событиях этот запас наград не даст."}</span></p>` : ""}
-        ${left.length ? `<div class="tw-c"><h3>Придержите: новой ступени не даст</h3>${left.map(([k, n]) => `<div class="wk-r">${k === WEEK_ANY ? `<span class="sci">${icon("hourglass")}</span>` : `<span class="sci">${icoOf(k)}</span>`}<b>${esc(weekName(k))}</b><em>${weekAmount(k, n)}</em></div>`).join("")}</div>` : ""}
+        ${left.length ? `<div class="tw-c"><h3>Придержите: новой ступени не даст</h3>${left.map(([k, n]) => `<div class="wk-r">${k === WEEK_ANY ? `<span class="sci">${pic("time", "ch") || icon("hourglass")}</span>` : `<span class="sci">${icoOf(k)}</span>`}<b>${esc(weekName(k))}</b><em>${weekAmount(k, n)}</em></div>`).join("")}</div>` : ""}
         ${near.length ? `<div class="tw-c"><h3>Почти дотянулись</h3>${near.map(({ t, j }) => { const row = W[j].src.flatMap(r => (R[r] || { rows: [] }).rows).filter(r => inp[r[0]] || (st.any && /^min:/.test(r[3])))[0]; const miss = t.next - t.p; return `<div class="wk-r"><span class="sci">${gimg("ev", W[j].e.name, "ch") || icon("star")}</span><b>${esc(evN(W[j]))}${row ? `<small>${esc(weekName(row[0]))}</small>` : ""}</b><em>${row ? `ещё ${weekAmount(row[0], Math.ceil(miss / WEEK.price(row)))}` : `ещё ${fmtShort(miss)} очк.`}</em></div>`; }).join("")}</div>` : ""}`
       : `<p class="sq-tip">${icon("bulb")}<span>Впишите запас — сайт покажет, в какой день что тратить, чтобы собрать больше наград. Ниже уже видно, что ценится в каждый день.</span></p>`}
       <p class="hint">Награды — ступени за очки; места в рейтингах не считаются. Ценность в алмазах — оценка по ценам магазинов. Разовые события в план не входят: сверяйтесь с «Центром Событий».</p>`;
@@ -176,9 +181,9 @@ CALC_VIEWS.week = body => {
     // дни
     const cards = G.map((g, i) => {
       const spend = P.stock.flatMap(s => P.uses[s.k].map((u, n) => ({ s, u, q: P.x[s.k][n] })).filter(o => o.u.g === i && o.q >= 1));
-      const evs = g.on.map(j => { const t = P.tiers[j], w = W[j]; return `<span class="wk-e ${t.n ? "on" : ""}">${gimg("ev", w.e.name, "ch") || icon("calendar")}<span>${esc(evN(w))}${t.n && w.one ? `<small>источник: ${esc(R[t.pick].n)}</small>` : ""}</span>${t.n ? `<em>${t.n}/${w.gifts.length}</em>` : ""}</span>`; }).join("");
+      const evs = g.on.map(j => { const t = P.tiers[j], w = W[j]; return `<span class="wk-e ${t.n ? "on" : ""}">${gimg("ev", w.e.name, "ch") || pic("cal", "ch") || icon("calendar")}<span>${esc(evN(w))}${t.n && w.one ? `<small>источник: ${esc(R[t.pick].n)}</small>` : ""}</span>${t.n ? `<em>${t.n}/${w.gifts.length}</em>` : ""}</span>`; }).join("");
       const tips = [...new Set(g.on.flatMap(j => evTips(W[j].w).map(t => t.now)))].slice(0, 6);
-      return `<div class="wk-d ${spend.length ? "on" : ""}"><h3>${icon("calendar")}${esc(cap(when(g)))}</h3>
+      return `<div class="wk-d ${spend.length ? "on" : ""}"><h3>${pic("cal", "ch") || icon("calendar")}${esc(cap(when(g)))}</h3>
         <div class="wk-es">${evs}</div>
         ${spend.length ? `<div class="wk-s">${spend.map(o => `<div class="wk-r"><span class="sci">${icoOf(o.u.l)}</span><b>${esc(o.s.k === WEEK_ANY ? `Общие ускорители → ${weekName(o.u.l).replace("Ускорители ", "")}` : weekName(o.s.k))}</b><em>${weekAmount(o.s.k, o.q)}</em></div>`).join("")}</div>`
           : `<p class="hint">${any ? "Из запаса ничего. " : ""}${evIconize(evCap(tips.join("; ")))}${tips.length ? "." : ""}</p>`}</div>`;
@@ -194,7 +199,7 @@ CALC_VIEWS.week = body => {
     clearTimeout(root._t); root._t = setTimeout(draw, 200);
   };
   root.onchange = e => { if (e.target.dataset.wd !== undefined) { st.days = +e.target.value; prep(); inputs(); draw(); } };
-  root.onclick = e => { if (e.target.closest("[data-wclear]")) { sc.inp = {}; st.any = 0; inputs(); draw(); } };
+  root.onclick = e => { if (e.target.closest("[data-wclear]") && BAG.clear()) { sc.inp = {}; st.any = 0; inputs(); draw(); } };
   root.addEventListener("toggle", e => { const d = e.target.closest("[data-wo]"); if (d) { if (d.open) st.open[d.dataset.wo] = 1; else delete st.open[d.dataset.wo]; store("week", st); } }, true);
   inputs(); draw();
 };

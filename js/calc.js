@@ -15,7 +15,7 @@ const CALC = {
     const body = $("#calcBody"), t = CALC_TABS.find(x => x[0] === this.tab);
     body.oninput = body.onchange = body.onclick = null;
     if (!t) { calcCatalog(body); return; }
-    $("#calcHead").innerHTML = `<a class="back" href="#calc">${icon("back")}Все расчёты</a><div class="ph pic"><span class="ph-pic">${calcPic(this.tab)}</span><div><h1>${esc(t[1])}</h1><p class="lead">${esc(t[3])}</p></div></div>`;
+    $("#calcHead").innerHTML = `<a class="back" href="#calc">${icon("back")}Все расчёты</a><div class="ph pic"><span class="ph-pic">${calcPic(this.tab)}</span><div><h1>${esc(t[1])}</h1><p class="lead">${esc(t[3])}</p></div></div>${DEMO.head(this.tab)}`;
     CALC_VIEWS[this.tab](body);
     this.handoff = null;
   },
@@ -854,7 +854,8 @@ const CALC_VIEWS = {
         <p class="hint ih">${icon("info")}<span>Например: 2д 5ч 30м, 1д 02:30:00 или 90 (минуты).</span></p>
         <div><h3 id="spKindTitle"></h3><div class="inv" id="spInvKind"></div></div>
         <div><h3>Универсальные</h3><div class="inv" id="spInvUni"></div></div>
-        <button class="btn ghost s" id="spClear" style="align-self:start">Очистить запас</button>
+        ${bagNote()}
+        <button class="btn ghost s" id="spClear" style="align-self:start">Очистить номиналы</button>
       </div>
       <div class="card stack" id="spOut"></div>
     </div>`;
@@ -932,6 +933,7 @@ const CALC_VIEWS = {
             <td><input type="text" inputmode="decimal" id="have_${k}" data-g="have" data-k="${k}" value="${esc(st.have[k] || "")}" placeholder="0"></td>
             <td><input type="text" inputmode="decimal" id="need_${k}" data-g="need" data-k="${k}" value="${esc(st.need[k] || "")}" placeholder="0"></td></tr>`).join("")}
           </tbody></table></div>
+        ${bagNote()}
         <button class="btn ghost s" id="resClearNeed" style="align-self:start">Очистить «нужно»</button>
       </div>
       <div class="card stack" id="resOut"></div>
@@ -1088,7 +1090,8 @@ function calcLink(id) {
 }
 function calcCatalog(body) {
   $("#calcHead").innerHTML = `<div class="ph"><div><h1>Расчёты</h1><p class="lead">Выберите, что нужно посчитать. Цифры — из файлов игры.</p></div><img class="ph-art" src="img/art-top-calc.jpg" alt="" width="720" height="300"></div>`;
-  body.innerHTML = CALC_GROUPS.map(([g, ids]) => `<section class="lgrp"><h2>${g}</h2><div class="lnks">${ids.map(calcLink).join("")}</div></section>`).join("");
+  const n = BAG.count();
+  body.innerHTML = `<a class="lk bag-lk" href="#calc-bag"><span class="pic">${calcPic("bag")}</span><span><b>Мой запас</b><small>${n ? `Вписано: ${n}. Все расчёты берут числа отсюда` : "Впишите рюкзак один раз — все расчёты возьмут числа отсюда"}</small></span></a>` + CALC_GROUPS.map(([g, ids]) => `<section class="lgrp"><h2>${g}</h2><div class="lnks">${ids.map(calcLink).join("")}</div></section>`).join("");
 }
 
 PAGES.calc = {

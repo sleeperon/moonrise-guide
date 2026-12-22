@@ -99,11 +99,31 @@ const REF_VIEWS = {
     draw();
   },
 
+  // Одинаковые предметы разного размера — одна карточка: «Еда · 10 видов: от 1 000 до 1 000 000»
+  itemGroups() {
+    if (this._ig) return this._ig;
+    const RX = /\d[\d\u00a0.]*\d|\d+/g, m = new Map();
+    DATA.items.forEach(it => { if (/платн/i.test(it[1])) return; const k = it[2] + "|" + it[1].replace(RX, "#").replace(/\(# ?(мин|ч|дн|д|дней)\.?\)/g, "(#)");   // минуты, часы и дни — тоже один предмет
+      (m.get(k) || m.set(k, []).get(k)).push(it); });
+    return (this._ig = [...m].map(([k, L]) => {
+      const key = k.slice(k.indexOf("|") + 1), names = [...new Set(L.map(x => x[1]))];
+      if (L.length === 1) return { n: L[0][1], L, v: [], q: norm(L[0][1]) };
+      const t = names.length === 1 ? key : ITEM_ONE[key] || key.replace(/\s*\([^)]*#[^)]*\)/g, "").replace(/^Ур\. #\s*|\s*#-го Ур\.|\s*[xX]?#★?%?(\s*Ур\.)?/g, " ").replace(/\s+/g, " ").trim();
+      // «(7 д.)», «3★», «10 000» — чем виды отличаются
+      const v = names.length === 1 ? [] : names.map(n => {
+        const nums = n.match(RX) || [], par = (n.match(/\(([^)]*\d[^)]*)\)/) || [])[1];
+        return /^#%/.test(key) ? n.match(/^\d+%/)[0] + (par ? `, ${par}` : "") : par && nums.length === 1 ? par : /★/.test(key) ? nums[0] + "★" : /Ур\./.test(key) ? nums[0] + " ур." : nums[0];
+      });
+      return { n: t.charAt(0).toUpperCase() + t.slice(1), L, v, same: names.length === 1 && /^Яшма/.test(key) ? L.length : 0, q: norm(t + " " + names.join(" ")) };
+    }));
+  },
+
   items(body) {
     const types = DATA.meta.itemTypes;
     const st = Object.assign({ q: "", t: "" }, store("refItems") || {});
     const cnt = {};
-    DATA.items.forEach(it => { cnt[it[2]] = (cnt[it[2]] || 0) + 1; });
+    const G = this.itemGroups();
+    G.forEach(g => { cnt[g.L[0][2]] = 1; });
     let shown = 120;
     body.innerHTML = `<div class="filters"><input type="search" id="iQ" placeholder="Название предмета" value="${esc(st.q)}"></div>
       ${chipbar("iT", [["", "Все"], ...Object.entries(types).filter(([k]) => cnt[k]).map(([k, v]) => [k, v])], st.t)}
@@ -116,11 +136,15 @@ const REF_VIEWS = {
     function draw() {
       store("refItems", st);
       const words = norm(st.q).split(/\s+/).filter(Boolean);
-      const list = DATA.items.filter(it => (!st.t || String(it[2]) === st.t) && words.every(w => norm(it[1]).includes(w)));
+      const list = G.filter(g => (!st.t || String(g.L[0][2]) === st.t) && words.every(w => g.q.includes(w)));
       $("#iCount").textContent = `Найдено: ${fmt(list.length)}${list.length > shown ? `, показано ${shown}` : ""}`;
-      $("#iList").innerHTML = list.slice(0, shown).map(it =>
-        `<div class="itile" title="${esc(it[1])}"><span class="ii">${gimg("item", it[0], "", true) || icon(ITEM_IC[it[2]] || "star", "c-accent")}</span>
-          <span class="in">${esc(it[1])}</span><span class="it">${esc(types[it[2]] || "Прочее")}</span></div>`).join("")
+      $("#iList").innerHTML = list.slice(0, shown).map(g => {
+        // картинка — самого крупного вида: у него она понятнее
+        const it = g.L[g.L.length - 1], pic = gimg("item", it[0], "", true) || gimg("item", g.L[0][0], "", true) || icon(ITEM_IC[it[2]] || "star", "c-accent");
+        const sub = g.v.length > 3 ? `${g.v.length} ${plural(g.v.length, "вид", "вида", "видов")}: ${esc(g.v[0])} … ${esc(g.v[g.v.length - 1])}` : g.v.length ? esc(g.v.join(" · ")) : g.same ? `${g.same} ${plural(g.same, "уровень", "уровня", "уровней")}` : "";
+        const top = `<span class="ii">${pic}</span><span class="in">${esc(g.n)}</span>${sub ? `<span class="iv">${sub}</span>` : ""}`;
+        return g.v.length > 3 ? `<details class="itile"><summary>${top}</summary><p>${g.v.map(x => `<span>${esc(x)}</span>`).join("")}</p></details>` : `<div class="itile">${top}</div>`;
+      }).join("")
         || `<p class="empty">Ничего не найдено</p>`;
       $("#iMore").hidden = list.length <= shown;
       $("#iList").classList.toggle("one-type", !!st.t);
@@ -190,14 +214,22 @@ REF_VIEWS.news = function (body) {
   const C = DATA.changes;
   if (!C || !C.from) { body.innerHTML = `<div class="card"><p class="hint">Сравнение версий пока не собрано — нужна прошлая версия таблиц игры.</p></div>`; return; }
   const to = (DATA.meta.version.match(/\d+\.\d+\.\d+/) || [""])[0];
-  const pic = k => {
+  const row = r => rowPic(r.k) || tImg(`Дух Зверя «${r.n}»`, "nw-img");
+  const rowPic = k => {
     if (!k) return "";
     const i = k.indexOf(":"), t = k.slice(0, i), v = k.slice(i + 1);
     return t === "hero" ? gimg("hero", v, "nw-img face") : t === "item" ? gimg("item", v, "nw-img") : t === "ev" ? gimg("ev", v, "nw-img") : "";
   };
-  const secHtml = sec => `<section class="card nws"><h2>${icon(sec.ic)}${esc(sec.t)}<small>${sec.rows.length}</small></h2>
-      <div class="nwgrid${sec.rows.length > 8 ? " dense" : ""}">${sec.rows.map(r => `<div class="nw">${pic(r.k) || `<span class="nw-ic">${icon(sec.ic)}</span>`}
-        <div class="nwt"><b>${esc(r.n)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}${r.d ? `<span>${esc(r.d)}</span>` : ""}</div></div>`).join("")}</div></section>`;
+  const SEC = { crown: "heroes", sprout: "beasts", shield: "gear", calendar: "cal", gem: "chest" };
+  // «Золотая Ночь (1 д.), (3 д.), (7 д.)» — одна строка
+  const merge = rows => {
+    const m = new Map();
+    rows.forEach(r => { const n = r.n.replace(/\s*\((\d+ д\.|вечно)\)$/, ""), o = m.get(n); if (o) { o.c++; } else m.set(n, Object.assign({}, r, { n, c: 1 })); });
+    return [...m.values()].map(r => (r.c > 1 ? Object.assign(r, { s: `${r.c} ${plural(r.c, "срок", "срока", "сроков")} действия` }) : r));
+  };
+  const secHtml = s0 => { const sec = Object.assign({}, s0, { rows: merge(s0.rows) }); return `<section class="card nws"><h2>${pic(SEC[sec.ic], "ch") || icon(sec.ic)}${esc(sec.t)}<small>${sec.rows.length}</small></h2>
+      <div class="nwgrid${sec.rows.length > 8 ? " dense" : ""}">${sec.rows.map(r => `<div class="nw">${row(r) || pic(SEC[sec.ic], "nw-img") || `<span class="nw-ic">${icon(sec.ic)}</span>`}
+        <div class="nwt"><b>${esc(r.n)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}${r.d ? `<span>${esc(r.d)}</span>` : ""}</div></div>`).join("")}</div></section>`; };
   // короткие разделы (1–2 пункта) — рядом в одну строку
   const groups = [];
   for (const sec of C.secs) {
@@ -209,6 +241,12 @@ REF_VIEWS.news = function (body) {
     ${C.same && C.same.length ? `<p class="callout ok">${icon("check")}<span>Без изменений: ${esc(C.same.join(", "))} — расчёты прежние.</span></p>` : ""}</section>
     ${groups.map(g => g.small ? `<div class="nwsmall">${g.list.map(secHtml).join("")}</div>` : g.list.map(secHtml).join("")).join("")}`;
 };
+
+// карточки предметов, у которых число стоит первым: «# Еды» → «Еда»
+const ITEM_ONE = { "# Еды": "Еда", "# Дерева": "Дерево", "# Стали": "Сталь", "# Топлива": "Топливо", "# Микстур": "Микстуры", "# Эссенции": "Эссенция", "# Энергии": "Энергия",
+  "# Опыта Владыки": "Опыт Владыки", "# Очков VIP": "Очки VIP", "# Опыта Святой": "Опыт Святой", "# Даров Развития": "Дары Развития", "# Даров Войны": "Дары Войны",
+  "#% уск. строительства (#)": "Бонус скорости строительства", "#% уск. исследования (#)": "Бонус скорости исследований", "#% уск. обучения (#)": "Бонус скорости обучения",
+  "#% бонус Атаки (#)": "Бонус Атаки", "#% бонус Защиты (#)": "Бонус Защиты", "#% Сокращённые Пайки (#)": "Сокращённые Пайки", "#% ускорение сбора (#)": "Ускорение сбора", "#★ Железная Стружка": "Железная Стружка" };
 
 PAGES.ref = {
   tab(id) {

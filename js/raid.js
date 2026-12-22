@@ -83,7 +83,7 @@ CALC_VIEWS.raid = body => {
         ${line ? `<div class="tw-c"><h3>Сообщение для чата</h3><p class="rd-t" id="rdText">${esc(line)}</p><div class="row"><button type="button" class="btn s" data-rcopy>${icon("down")}Скопировать</button></div></div>` : ""}
         <div class="tw-c"><h3>Кого ставить</h3>
           <div class="wk-r"><span class="sci">${sqTroopImg(troop)}</span><b>Один род войск — как у лидера</b><em>${esc(tn)}</em></div>
-          <div class="wk-r"><span class="sci">${icon("star")}</span><b>Старший тир<small>слабые гибнут первыми и тянут рейд вниз</small></b><em></em></div>
+          <div class="wk-r"><span class="sci">${pic("power", "ch") || icon("star")}</span><b>Старший тир<small>слабые гибнут первыми и тянут рейд вниз</small></b><em></em></div>
           <div class="wk-r"><span class="sci">${tImg("Квилла") || icon("moon")}</span><b>На Квилл — лесенку тиров<small>так меньше раненых</small></b><em><button type="button" class="btn ghost s" data-rgo="hunt">Лесенка</button></em></div></div>
         ${next ? `<p class="sq-tip">${icon("arrow")}<span>Зал Войны ${next[0]}-го уровня добавит <b>${fmt(next[1])}</b> мест.</span></p>` : ""}
         <div class="row"><button type="button" class="btn ghost s" data-rgo="squad">${cur ? "Мой отряд" : "Собрать отряд"}</button></div>`

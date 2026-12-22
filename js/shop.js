@@ -85,6 +85,7 @@ CALC_VIEWS.shop = function shopView(body) {
     $("#shIn").innerHTML = `<label class="fl">Магазин<select data-sh="id">${opts}</select></label>
       ${cats.length > 1 ? `<label class="fl">Что нужно<select data-sh="cat">${sqOpts([["", SHOP_CAT[""]], ...cats.map(c => [c, SHOP_CAT[c]])], st.cat)}</select></label>` : ""}
       <label class="fl"><span class="u">${cur.img("ch")}У меня сейчас: ${esc(cur.n)}</span><input type="number" inputmode="numeric" min="0" data-sh="n" value="${n || ""}" placeholder="0"></label>
+      ${BAG.cur(s) ? bagNote() : ""}
       ${s.src ? `<p class="hint ih">${icon("info")}<span>Откуда валюта: ${esc(s.src)}.</span></p>` : ""}
       ${s.guide ? `<div class="row"><button type="button" class="btn ghost s" data-shg="${esc(s.guide)}">${icon("book")}Гайд «${esc(s.guide)}»</button></div>` : ""}`;
 

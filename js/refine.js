@@ -50,6 +50,7 @@ function refineView(body) {
       <label class="srow"><span class="sci">${gimg("item", String(R.ore), "ch") || icon("gem")}</span>
         <span class="scn">${esc(growName(String(R.ore)))}<small>есть в запасе</small></span>
         <input type="number" inputmode="numeric" min="0" step="1" id="rfHave" value="${esc(st.have)}" placeholder="0"></label>
+      ${bagNote()}
     </div>
     <div class="card stack" id="rfOut"></div>
   </div>

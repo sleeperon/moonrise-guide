@@ -164,11 +164,11 @@ const SQP = {
     const gemSt = SQ.groupStats(S, "gem" + own), gem2 = {}; others.forEach(x => SQ.add(gem2, SQ.groupStats(S, "gem" + x)));
     const skinN = Object.values(S.skin || {}).filter(Boolean).length;
     const manN = Object.values(S.man || {}).filter(x => +x).length, techN = Object.keys(S.tech || {}).length;
-    const sec = (ic, n, body, cls) => `<section class="sq-sec"><h3>${icon(ic)}${n}</h3><div class="${cls}">${body}</div></section>`;
-    return sec("crown", "Герои и Дух в марше", heroes + beast(S.beast, "beast", "Дух Зверя") + beast(S.help, "help", "Помощник"), "sq-heroes")
-      + sec("helmet", "Войска", this.tile("army", sqTroopImg(S.t), `Т${S.tier} ${SQ.army(S.t, S.tier).n}`, `${fmt(R.rows[0].n)}${R.rows.length > 1 ? ` + ${R.rows.slice(1).map(r => `${fmtShort(r.n)} Т${r.tier}`).join(", ")}` : ""}`)
+    const sec = (ic, n, body, cls) => `<section class="sq-sec"><h3>${pic(ic, "ch") || icon(ic)}${n}</h3><div class="${cls}">${body}</div></section>`;
+    return sec("hero", "Герои и Дух в марше", heroes + beast(S.beast, "beast", "Дух Зверя") + beast(S.help, "help", "Помощник"), "sq-heroes")
+      + sec("team", "Войска", this.tile("army", sqTroopImg(S.t), `Т${S.tier} ${SQ.army(S.t, S.tier).n}`, `${fmt(R.rows[0].n)}${R.rows.length > 1 ? ` + ${R.rows.slice(1).map(r => `${fmtShort(r.n)} Т${r.tier}`).join(", ")}` : ""}`)
         + this.tile("castle", gimg("bld", CASTLE) || icon("castle"), "Размер марша", `${fmt(R.march)}`), "sq-tiles")
-      + sec("shield", "Снаряжение Владыки",
+      + sec("gear", "Снаряжение Владыки",
         this.tile("gear", sqCellImg("gear", 0, (S.eq.gear || {}).s), "Снаряжение", this.groupText(["gear"]), this.part("gear"))
         + this.tile("gem", sqCellImg("gem" + own, 0, (S.eq["gem" + own] || {}).s), `Самоцветы: ${SQ_T[own].toLowerCase()}`, this.groupText(["gem" + own]), gemSt)
         + this.tile("ultra", sqCellImg("ultra", 0, (S.eq.ultra || {}).s), "Ультрасамоцветы", this.groupText(["ultra"]), this.part("ultra"))
@@ -177,10 +177,10 @@ const SQP = {
         + this.tile("jade", tImg("Яшма") || icon("gem"), "Яшма", jadeN ? `${jadeN} шт.` : "", this.part("jade"))
         + this.tile("ref", tImg("Магическая Руда") || icon("star"), "Мастерство", refV.length ? `${Math.min(...refV)}–${Math.max(...refV)} ур.` : "", this.part("ref"))
         + this.tile("gem2", sqCellImg("gem" + others[0], 0, (S.eq["gem" + others[0]] || {}).s), "Другие самоцветы", this.groupText(others.map(x => "gem" + x)), gem2), "sq-tiles")
-      + sec("gem", "Герои без марша",
+      + sec("heroes", "Герои без марша",
         this.tile("charm", gimg("item", 314001) || icon("horseshoe"), "Обереги", charmN || exN ? `${charmN} шт., особых ${exN}` : "", this.part("charm"))
         + this.tile("home", sqFace(506560), "Герои Развития", homeN ? `${homeN} ${plural(homeN, "герой", "героя", "героев")}` : "", this.part("home"))
-        + this.tile("bond", icon("heal"), "Связи героев", bondN ? `${bondN} из ${D.bonds.length}` : "", this.part("bond"))
+        + this.tile("bond", pic("team") || icon("heal"), "Связи героев", bondN ? `${bondN} из ${D.bonds.length}` : "", this.part("bond"))
         + this.tile("skin", tImg("Карта выбора Героя (5★)") || icon("star"), "Облики героев", skinN ? `${skinN} ${plural(skinN, "облик", "облика", "обликов")}` : "", this.part("skin")), "sq-tiles")
       + sec("castle", "Крепость и Владыка",
         this.tile("acad", gimg("bld", 403000) || icon("flask"), "Академия", S.tech ? `${techN} ${plural(techN, "технология", "технологии", "технологий")}` : S.acad ? `изучено до ${S.acad} ур.` : "", this.part("acad"))

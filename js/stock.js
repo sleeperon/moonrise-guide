@@ -10,13 +10,19 @@ const STOCK_KIND = { 1: "Снаряжение", 4: "Самоцветы", 5: "У�
 const STOCK_UP = { 1: 1, 4: 2, 5: 3, 10: 4, 14: 5 };                             // последняя цифра Усилителей вида: 31240x, 31260x, 31270x
 const STOCK_ORE = 512001, STOCK_SIGN = 513001, STOCK_PTS = 622000, STOCK_WH = [314001, 314002];
 
+// предметы, которые раскладывает этот расчёт (для общего запаса)
+function stockIds() {
+  const S = DATA.squad.shard, ups = Object.values(STOCK_UP).flatMap(u => [312400, 312600, 312700].map(b => b + u));
+  return [...new Set([...Object.values(S).flat().map(x => x[0]), ...ups, 321001, 322001, 323001, STOCK_ORE, STOCK_SIGN, ...STOCK_WH, ...[0, 1, 2, 3, 4, 5].map(c => STOCK_PTS + c)])];
+}
+
 const STOCK = {
   // запас игрока → валюты подбора: e1… — опыт вида, i<id> — предметы, t — секунды исследований, g — Дары Войны
   have(st) {
     const D = SQ.D(), o = {}, put = (k, v) => { if (v > 0) o[k] = (o[k] || 0) + v; }, known = new Set();
     for (const kind in D.shard) D.shard[kind].forEach(([id, v]) => { known.add(String(id)); put("e" + kind, (+st[id] || 0) * v); });
     for (const id in st) if (/^\d+$/.test(id) && !known.has(id)) put("i" + id, Math.floor(+st[id] || 0));
-    put("t", (+st.t || 0) * 86400);
+    put("t", ((+st.tr || 0) + (+st.tu || 0)) * 3600);
     put("g", +st.g || 0);
     return o;
   },
@@ -249,7 +255,7 @@ function stockView(body) {
     { id: "charm", n: "Обереги", img: gimg("item", STOCK_WH[0]) || icon("horseshoe"), ids: [...STOCK_WH, ...D.shard.charm.map(x => x[0])], html: STOCK_WH.map((id, i) => item(id, i ? "ред." : "")).join("") + D.shard.charm.map(([id], i) => item(id, marks[i + 1])).join("") },
     { id: "abil", n: "Способности", img: tImg("Очки Способностей") || icon("crown"), ids: [STOCK_PTS, ...colors.map(c => STOCK_PTS + c)], html: item(STOCK_PTS) + colors.map(c => item(STOCK_PTS + c, "элит.")).join("") },
     { id: "saint", n: "Церковь", img: tImg("Церковь и Святая") || icon("heal"), ids: ["g"], html: cell("g", tImg("Дары Войны") || icon("heal"), "Дары Войны") },
-    { id: "acad", n: "Исследования", img: gimg("bld", ACADEMY) || icon("flask"), ids: ["t"], html: cell("t", tImg("Ускорение") || icon("hourglass"), "Ускорения, дней", "дней"),
+    { id: "acad", n: "Исследования", img: gimg("bld", ACADEMY) || icon("flask"), ids: ["tr", "tu"], html: cell("tr", tImg("Ускоритель Исследования") || icon("hourglass"), "Ускорители исследований, часов", "науки, ч") + cell("tu", tImg("Ускорение") || icon("hourglass"), "Общие ускорители, часов", "общие, ч"),
       note: S.tech ? "" : "Сайт не знает ваших исследований. Укажите их в расчёте «Исследования» и подставьте в «Отряд»." },
   ];
   const filled = s => s.ids.filter(x => +st[x] > 0).length;
@@ -262,7 +268,8 @@ function stockView(body) {
         <div class="sq-ctl"><button type="button" class="btn ghost s" data-sta="squad">${cur ? "Изменить" : "Собрать"}</button></div></div></div>
       <div class="st-s">${sect.map((s, i) => `<details class="st-d" ${filled(s) || (first && !i) ? "open" : ""} data-sts="${s.id}"><summary><span class="st-si">${s.img}</span><b>${esc(s.n)}</b><em>${filled(s) || ""}</em></summary>
         <div class="st-g">${s.html}</div>${s.note ? `<p class="hint">${esc(s.note)} <button type="button" class="btn ghost s" data-sta="tech">Исследования</button></p>` : ""}</details>`).join("")}</div>
-      <div class="row"><button type="button" class="btn ghost s" data-sta="clear">Очистить</button></div>
+      ${bagNote()}
+      <div class="row"><button type="button" class="btn ghost s" data-sta="clear">Очистить запас</button></div>
     </div>
     <div class="card stack" id="stOut"></div></div></div>`;
   const root = $("#stRoot");
@@ -340,7 +347,8 @@ function stockView(body) {
     const k = a.dataset.sta;
     if (k === "squad") searchGoPage("squad");
     else if (k === "tech") CALC.go("tech");
-    else if (k === "clear") { store("stock", {}); stockView(body); }
+    else if (k === "clear") { if (BAG.clear()) stockView(body); }
+    else if (k === "apply" && DEMO.on) SHARE.toast("Это пример: ваш отряд не меняем");
     else if (k === "apply" && res) {
       SQP.keep("До прокачки", res.S);
       SQP.S = res.B; store("squad", res.B);
@@ -349,7 +357,7 @@ function stockView(body) {
       const left = {};
       for (const c in res.left) {
         if (!(res.left[c] > 0)) continue;
-        if (c === "t") left.t = Math.round(res.left.t / 8640) / 10;
+        if (c === "t") { const h = res.left.t / 3600, tu = Math.min(h, +st.tu || 0), r1 = v => Math.round(v * 10) / 10; if (r1(tu)) left.tu = r1(tu); if (r1(h - tu)) left.tr = r1(h - tu); }
         else if (c === "g") left.g = Math.round(res.left.g);
         else if (c[0] === "i") left[c.slice(1)] = res.left[c];
         else { let n = res.left[c]; D.shard[c.slice(1)].slice().reverse().forEach(([id, v]) => { const q = Math.min(Math.floor(n / v), +st[id] || 0); if (q) { left[id] = q; n -= q * v; } }); const [id, v] = D.shard[c.slice(1)][0]; if (n >= v) left[id] = (left[id] || 0) + Math.floor(n / v); }

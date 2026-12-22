@@ -115,10 +115,10 @@ function talentView(body) {
     $("#tAwk").value = st.awk;
     $("#tHave").innerHTML = `<h3>${icon("scales")}Есть в запасе</h3>` + [0, 1, 2].map(i => {
       const id = ptsOf(x)[i];
-      return `<label class="srow"><span class="sci">${(id && gimg("item", String(id), "ch")) || icon("gem")}</span>
+      return `<label class="srow"><span class="sci">${(id && gimg("item", String(id), "ch")) || tImg("Элитные Очки Способностей", "ch") || icon("gem")}</span>
         <span class="scn">${esc(ptsName(x, i))}${i === 2 ? "<small>название — в окне Способностей</small>" : ""}</span>
         <input type="number" inputmode="numeric" min="0" step="1" data-th="${i}" value="${esc(st.have[i === 1 ? "e" + x.color : i] ?? "")}" placeholder="0"></label>`;
-    }).join("");
+    }).join("") + bagNote();
   }
 
   function drawNodes(nodes, eff, why) {

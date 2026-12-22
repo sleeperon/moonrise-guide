@@ -48,7 +48,9 @@ function eventList(now, age, days = DAYS_AHEAD) {
     if (!ageOk(e.cond, age)) continue;
     const period = e.interval + e.cycle;
     const k = Math.floor((ts - e.open) / period);
-    for (const s of [e.open + k * period, e.open + (k + 1) * period, e.open + (k + 2) * period]) {
+    for (let n = 0; n <= (days > DAYS_AHEAD ? 60 : 2); n++) {
+      const s = e.open + (k + n) * period;
+      if (s > horizon) break;
       const end = s + e.cycle;
       if (e.interval === 0 && s <= ts) continue;   // без паузы между циклами известен только следующий старт
       if (end <= ts || s > horizon || seen.has(e.name + s)) continue;
@@ -90,7 +92,7 @@ function evGuideBtn(e, full) {
   const g = evGuide(e.name);
   return g ? `<button type="button" class="ev-g${full ? " full" : ""}" data-guide="${esc(g.slug)}" data-sec="${esc(g.sec || "")}" title="Открыть гайд">${icon("book")}${full ? "Гайд" : ""}</button>` : "";
 }
-const evIcon = (e, cls) => gimg("ev", e.name, cls) || `<span class="ev-noic ${cls}">${icon("calendar")}</span>`;
+const evIcon = (e, cls) => gimg("ev", e.name, cls) || pic("cal", cls) || `<span class="ev-noic ${cls}">${icon("calendar")}</span>`;
 
 /* ---------- подсказки «что копить» по правилам очков (data/score.json) ----------
    k: get — очки за получение (до старта не открывать), spend — за трату (копить), plan — заранее рассчитать время;
@@ -232,25 +234,27 @@ function icsFold(line) {
   out.push(cur);
   return out.join("\r\n ");
 }
-function icsBuild(events) {
+// lead — за сколько минут напомнить; brief — короткая отметка в начале события, а не полоса на все его дни
+function icsBuild(events, lead = ICS_ALARM_MIN, brief) {
   const site = location.origin + location.pathname;
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gaider Moonrise//RU", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
   for (const e of events) {
-    const tip = (evWindows(e, serverAge(Date.now()))[0] || null);
-    const tips = tip ? evTips(tip).map(t => `${EV_TIP_KIND[t.k]}: ${t.prep}`) : [];
-    const desc = [e.desc, ...tips, "Гайдер Moonrise: " + site + "#events"].filter(Boolean).join("\n");
-    const end = e.end && e.end > e.start ? e.end : e.start + 36e5;
+    const tip = e.tips ? null : evWindows(e, serverAge(Date.now()))[0] || null;
+    const tips = (e.tips || (tip ? evTips(tip) : [])).filter(t => t.prep).map(t => `${EV_TIP_KIND[t.k]}: ${t.prep}`).filter((x, i, a) => a.indexOf(x) === i);
+    const till = brief && e.end ? `Закончится ${evFmtDate.format(e.end)} в ${evFmtTime.format(e.end)}` : "";
+    const desc = [...(brief ? tips.concat(till) : [e.desc, ...tips]), "Гайдер Moonrise: " + site + "#events"].filter(Boolean).join("\n");
+    const end = brief ? e.start + 18e5 : e.end && e.end > e.start ? e.end : e.start + 36e5;
     const uid = [...e.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) + "-" + e.start;
     L.push("BEGIN:VEVENT", `UID:${uid}@gaider-moonrise`, `DTSTAMP:${icsTime(Date.now())}`,
       `DTSTART:${icsTime(e.start)}`, `DTEND:${icsTime(end)}`, `SUMMARY:${icsText("Moonrise: " + e.name)}`,
-      `DESCRIPTION:${icsText(desc.replace(/\*\*/g, ""))}`, `URL:${site}#events`,
-      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsText(e.name)}`, `TRIGGER:-PT${ICS_ALARM_MIN}M`, "END:VALARM", "END:VEVENT");
+      `DESCRIPTION:${icsText(desc.replace(/\*\*/g, ""))}`, `URL:${site}#events`, "TRANSP:TRANSPARENT",
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsText(e.name)}`, `TRIGGER:-PT${lead}M`, "END:VALARM", "END:VEVENT");
   }
   L.push("END:VCALENDAR");
   return L.map(icsFold).join("\r\n") + "\r\n";
 }
-function icsDownload(events, name) {
-  const url = URL.createObjectURL(new Blob([icsBuild(events)], { type: "text/calendar;charset=utf-8" }));
+function icsDownload(events, name, lead, brief) {
+  const url = URL.createObjectURL(new Blob([icsBuild(events, lead, brief)], { type: "text/calendar;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name + ".ics";
@@ -259,7 +263,39 @@ function icsDownload(events, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-const evIcsBtn = (i, title) => `<button type="button" class="ev-g" data-ics="${i}" title="${esc(title || "В календарь телефона: напомнит за " + ICS_ALARM_MIN + " минут")}">${icon("calendar")}</button>`;
+const evIcsBtn = i => `<button type="button" class="ev-g full" data-ics="${i}" title="В календарь телефона: напомнит за ${ICS_ALARM_MIN} минут">Напомнить</button>`;
+
+/* ---------- «Напоминания в телефон»: выбранные события на 4 недели вперёд одним файлом ----------
+   Только регулярные события, которые сайт считает сам; разовые из старого снимка сюда не попадают. */
+const EV_REM = {
+  DAYS: 28, LEAD: [[15, "за 15 минут"], [60, "за час"], [720, "за 12 часов"], [1440, "за сутки"]],
+  base: n => n.replace(/\s+[IVX]+$/, ""),
+  // все старты за 4 недели; многоэтапное событие — отдельное напоминание на каждый этап
+  list() {
+    const now = Date.now(), age = serverAge(now), out = [];
+    eventList(now, age, this.DAYS).filter(e => e.src === "calc").forEach(e => {
+      const W = evWindows(e, age), many = W.length > 1 && !W.some(w => /^Этап/.test(w.name));   // «Этап 2» ничего не говорит — хватит старта
+      (many ? W : [{ start: e.start, end: e.end, w: W[0] }]).forEach(x => {
+        const w = many ? x : x.w;
+        if (x.start > now) out.push({ name: e.name + (many && x.name && x.name !== e.name ? `: ${x.name}` : ""), key: this.base(e.name), desc: e.desc, start: x.start, end: x.end, tips: w ? evTips(w) : [] });
+      });
+    });
+    return out.sort((a, b) => a.start - b.start);
+  },
+  // по умолчанию — события, к которым что-то копят; ежедневные этапы Владыки — по желанию
+  pick(L) { const s = store("evRem") || {}; return new Set(s.on || L.filter(e => e.tips.some(t => t.k !== "plan") && L.filter(x => x.key === e.key).length < 6).map(e => e.key)); },
+  html() {
+    const L = this.list(), on = this.pick(L), lead = (store("evRem") || {}).lead || 60, m = new Map();
+    L.forEach(e => { const o = m.get(e.key); if (o) o.n++; else m.set(e.key, { n: 1, e }); });
+    const n = L.filter(e => on.has(e.key)).length;
+    return `<p class="hint">Отметьте события — телефон напомнит сам. Файл откроется в календаре, там нажмите «Добавить».</p>
+      <label class="fl">Когда напомнить<select id="evLead">${this.LEAD.map(([v, t]) => `<option value="${v}" ${v === +lead ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <div class="ev-rl">${[...m].map(([k, o]) => `<label class="ev-rc"><input type="checkbox" data-rem="${esc(k)}" ${on.has(k) ? "checked" : ""}>${evIcon({ name: o.e.name.split(": ")[0] }, "ch")}<span>${esc(k)}</span></label>`).join("")}</div>
+      <div class="row"><button type="button" class="btn" id="evRemGo" ${n ? "" : "disabled"}>Добавить в календарь</button></div>
+      <p class="hint">${n ? `${n} ${plural(n, "напоминание", "напоминания", "напоминаний")} на 4 недели. Потом зайдите сюда ещё раз.` : "Ничего не выбрано."} Разовых и новых событий тут нет — их смотрите в «Центре Событий».</p>`;
+  },
+  save(x) { store("evRem", Object.assign({}, store("evRem") || {}, x)); },
+};
 
 function drawEvents() {
   const now = Date.now(), age = serverAge(now);
@@ -291,7 +327,7 @@ function drawEvents() {
       <ul>${items.map(e => `<li class="evr"${e.desc ? ` title="${esc(e.desc)}"` : ""}>
         <span class="ev-time">${evFmtTime.format(new Date(e.start))}</span>${evIcon(e, "mid")}
         <span class="evr-t"><b>${esc(e.name)}</b><small>${[e.end ? fmtHuman((e.end - e.start) / 1000) : "",
-          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small>${(w => w ? evTipHtml(e, w, now) : "")(evWindows(e, age)[0])}</span>${evGuideBtn(e, true)}${evIcsBtn(soon.indexOf(e))}
+          e.start - now < 864e5 ? `через ${evLeft(e.start - now)}` : ""].filter(Boolean).join(" · ")}</small>${(w => w ? evTipHtml(e, w, now) : "")(evWindows(e, age)[0])}</span><span class="evr-b">${evGuideBtn(e, true)}${evIcsBtn(soon.indexOf(e))}</span>
       </li>`).join("")}</ul></div>`;
   }).join("");
 
@@ -316,6 +352,7 @@ PAGES.events = {
     html($("#eventsBody"), `
       <section class="card ev-now"><h2>Идут сейчас</h2><div id="eventsNow"></div></section>
       <section class="card ev-prep" id="eventsPrep" hidden></section>
+      <details class="card ev-rem" id="evRem"><summary>${pic("cal") || icon("calendar")}<span><b>Напоминания в телефон</b><small>Выбранные события — в календарь одним нажатием</small></span></summary><div id="evRemIn"></div></details>
       <h2 class="ev-soon-h">Скоро</h2>
       <div class="ev-days" id="eventsSoon"></div>
       <button type="button" class="btn" id="eventsMore" hidden>Показать все дни</button>
@@ -323,6 +360,18 @@ PAGES.events = {
         <p class="hint">Регулярные события посчитаны по таблицам игры, время — по часам вашего устройства. ${!snapAt || isNaN(snapAt) ? "" : snapLive ? `Сезонные — из снимка игры от ${evFmtDate.format(snapAt)}.` : `Сезонных событий здесь может не быть: снимок игры от ${evFmtDate.format(snapAt)} устарел.`} Сверяйте с «Центром Событий».</p>
         <label class="ev-age">Возраст сервера, дней <input type="number" id="serverAge" min="0" max="5000" ${SERVER.opened ? "disabled" : ""}></label>
         <p class="hint">На серверах моложе ${AGE_MATTERS_DAYS} дней часть событий идёт по-другому.</p></details>`);
+    const rem = $("#evRem"), drawRem = () => { $("#evRemIn").innerHTML = EV_REM.html(); };
+    rem.addEventListener("toggle", () => { if (rem.open) drawRem(); });
+    rem.addEventListener("change", e => {
+      if (e.target.id === "evLead") EV_REM.save({ lead: +e.target.value });
+      else if (e.target.dataset.rem) { EV_REM.save({ on: $$("#evRemIn [data-rem]").filter(x => x.checked).map(x => x.dataset.rem) }); drawRem(); }
+    });
+    rem.addEventListener("click", e => {
+      if (e.target.id !== "evRemGo") return;
+      const L = EV_REM.list(), on = EV_REM.pick(L);
+      icsDownload(L.filter(x => on.has(x.key)), "moonrise-события", (store("evRem") || {}).lead || 60, true);
+      SHARE.toast("Файл календаря скачан — откройте его и нажмите «Добавить»");
+    });
     $("#eventsMore").onclick = () => { EV_ALL = true; drawEvents(); };
     const inp = $("#serverAge");
     inp.value = serverAge(Date.now());

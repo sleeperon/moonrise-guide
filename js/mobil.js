@@ -53,6 +53,7 @@ CALC_VIEWS.mobil = body => {
       <label class="fl">Показать задания<select data-m="min">${sqOpts([[0, "все"], [100, "от 100 очков"], [200, "от 200 очков"], [300, "от 300 очков"]], +st.min)}</select></label>
       <h2>${icon("gem")}Что накопили</h2>
       ${MOBIL_HAVE.map(([id, n, pic]) => `<label class="srow"><span class="sci">${tImg(pic) || icon("star")}</span><span class="scn">${n}</span><input type="number" inputmode="numeric" min="0" data-h="${id}" value="${+st.have[id] || ""}" placeholder="0"></label>`).join("")}
+      ${bagNote()}
     </div>
     <div class="card stack" id="mbOut"></div></div><section class="card stack" id="mbAll"></section></div>`;
   const root = $("#mbRoot");

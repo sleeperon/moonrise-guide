@@ -7,13 +7,16 @@ const ACC_PREFIX = "gaider.";
 function accKeys() { return Object.keys(localStorage).filter(k => k.startsWith(ACC_PREFIX)); }
 
 // что указано в калькуляторах: [[иконка, подпись, значение, куда вести]]
+const ACC_PIC = { bag: "chest", talent: "heroes", squad: "march", castle: "castle", flask: "research", hammer: "build", scales: "scales" };
 function accSummary() {
   const city = PLAN.city(), tl = store("techLv") || {}, plan = store("bplan") || [];
   const bb = store("buildBonus"), tb = store("techBonus");
   const tal = store("talent") || {};
   const heroesTal = Object.values(tal.by || {}).filter(x => Object.keys(x.cur || {}).length).length;
   const bonusSet = o => o && ((+o.total || 0) || Object.keys(o.src || {}).length || Object.keys(o.gear || {}).length);
+  const bag = BAG.count();
   return [
+    ["gem", "Мой запас", bag ? `${bag} ${plural(bag, "вид", "вида", "видов")}` : "не вписан", "bag"],
     ["castle", "Мой город", Object.keys(city).length ? `${Object.keys(city).length} ${plural(Object.keys(city).length, "здание", "здания", "зданий")}` : "не указан", "build"],
     ["flask", "Мои исследования", Object.keys(tl).length ? `${Object.keys(tl).length} ${plural(Object.keys(tl).length, "технология", "технологии", "технологий")}` : "не указаны", "tech"],
     ["hammer", "План стройки", plan.length ? `${plan.length} ${plural(plan.length, "цель", "цели", "целей")}` : "пуст", "build"],
@@ -56,7 +59,7 @@ function accDraw() {
     </div>
     <h4 class="acc-h">Что я уже указал</h4>
     <div class="acc-sum">${accSummary().map(([ic, n, v, tab]) => `<button type="button" class="acc-s" data-acc-go="${tab}">
-      ${icon(ic)}<span><b>${esc(n)}</b><small>${esc(v)}</small></span>${icon("arrow")}</button>`).join("")}</div>
+      ${pic(ACC_PIC[tab] || ACC_PIC[ic]) || icon(ic)}<span><b>${esc(n)}</b><small>${esc(v)}</small></span>${icon("arrow")}</button>`).join("")}</div>
     ${typeof PWA !== "undefined" ? `<h4 class="acc-h">Приложение на телефоне</h4>${PWA.html()}` : ""}
     <h4 class="acc-h">Перенести и сохранить</h4>
     <div class="acc-act">

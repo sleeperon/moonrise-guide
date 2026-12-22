@@ -8,12 +8,17 @@ CALC_TABS.push(["score", "Очки событий", "star", "Сколько оч
 const SC_ICONS = { min: "hourglass", tier: "helmet", hero: "crown", energy: "bolt", ap: "swords", quill: "swords",
   gear: "shield", beast: "sprout", charm: "star", relic: "gem", legacy: "star", coin: "gem", daily: "calendar",
   loss: "heal", gem: "gem" };
+const SC_PIC = { hero: () => pic("heroes", "ch"), energy: () => pic("energy", "ch"), ap: () => pic("ap", "ch"), quill: () => tImg("Квилла", "ch"), gear: () => pic("gear", "ch"),
+  beast: () => pic("beasts", "ch"), charm: () => gimg("item", "314001", "ch"), relic: () => tImg("Кровавая Жертва и реликвии", "ch"), legacy: () => tImg("Маска Бездны", "ch"),
+  coin: () => gimg("item", 618089, "ch") || tImg("Счастливая Монета", "ch"), daily: () => pic("list", "ch"), loss: () => pic("heal", "ch"), gem: () => pic("gems", "ch") };
 function scIcon(k) {
   const [t, v] = k.split(":");
-  if (t === "res") return v === "jasper" ? icon("gem") : resIcon(v, "ch");
+  if (t === "res") return v === "jasper" ? tImg("Яшма", "ch") || icon("gem") : resIcon(v, "ch");
+  if (t === "min") return gimg("sp", `${v}:3600`, "ch") || pic("time", "ch") || icon("hourglass");
+  if (t === "tier") { const a = (DATA.armies || []).find(x => x.t === +v && x.k === "Пехота") || (DATA.armies || []).find(x => x.t === +v); return (a && gimg("army", a.id, "ch")) || icon("helmet"); }
   if (t === "item") return gimg("item", v, "ch") || icon("gem");
-  if (t === "pow") return icon(v === "tech" ? "flask" : "hammer");
-  return icon(SC_ICONS[t] || "star");
+  if (t === "pow") return pic(v === "tech" ? "research" : "build", "ch") || icon(v === "tech" ? "flask" : "hammer");
+  return (SC_PIC[t] && SC_PIC[t]()) || icon(SC_ICONS[t] || "star");
 }
 // очки за n: «x» — за каждую штуку, «d» — 1 очко за p единиц
 function scPoints(row, n) { return row[2] === "d" ? Math.floor(n / row[1]) : n * row[1]; }
@@ -44,7 +49,8 @@ function scoreView(body) {
   const saved = store("score") || {};
   const st = { ev: saved.ev, stage: +saved.stage || 0, inp: saved.inp || {} };
   const ho = CALC.handoff && CALC.handoff.score;
-  if (ho) { Object.assign(st.inp, ho.inp || {}); if (ho.ev) { st.ev = ho.ev; st.stage = ho.stage || 0; } }
+  // из стройки приходят и минуты ускорений: свой запас ими не затираем
+  if (ho) { for (const k in ho.inp || {}) if (!BAG.labels()[k] || !st.inp[k]) st.inp[k] = ho.inp[k]; if (ho.ev) { st.ev = ho.ev; st.stage = ho.stage || 0; } }
   const byId = id => S.events.find(e => String(e.id) === String(id));
   // событие по умолчанию — Славный Владыка (на молодых серверах) или Владыка Всех Земель для возраста сервера
   const pref = ["Славный Владыка", "Владыка Всех Земель"];
@@ -57,9 +63,10 @@ function scoreView(body) {
       <div class="selrow"><span class="bti" id="sImg"></span>
         <label class="fl grow">Событие<select id="sEv"></select></label></div>
       <label class="fl" id="sStageL">Этап<select id="sStages"></select></label>
-      <p class="hint ih">${icon("info")}<span>Вашему серверу ${days} дн. (меняется в разделе «События»). Запасы общие для всех событий.</span></p>
+      <p class="hint ih">${icon("info")}<span>Вашему серверу ${days} дн. (меняется в разделе «События»). </span></p>
       <div id="sInputs" class="stack"></div>
-      <div class="gall"><button type="button" class="btn ghost s" data-sclear>${icon("back")}Очистить запасы</button></div>
+      ${bagNote()}
+      <div class="gall"><button type="button" class="btn ghost s" data-sclear>${icon("back")}Очистить запас</button></div>
     </div>
     <div class="card stack" id="sOut"></div>
   </div>
@@ -144,15 +151,15 @@ function scoreView(body) {
     if (e.target.value === "" || +e.target.value <= 0) delete st.inp[k]; else st.inp[k] = +e.target.value;
     draw();
   };
-  body.addEventListener("click", e => {
-    if (e.target.closest("[data-sclear]")) { st.inp = {}; drawInputs(); draw(); return; }
+  body.onclick = e => {
+    if (e.target.closest("[data-sclear]")) { if (BAG.clear()) { st.inp = {}; drawInputs(); draw(); } return; }
     const tr = e.target.closest("tr[data-st]");
     if (!tr) return;
     if (tr.dataset.ev) { st.ev = tr.dataset.ev; fillEv(); }
     st.stage = +tr.dataset.st;
     drawStages(); drawInputs(); draw();
     if (tr.dataset.ev) $("#page-calc").scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+  };
   fillEv(); drawStages(); drawInputs(); draw();
 }
 CALC_VIEWS.score = scoreView;

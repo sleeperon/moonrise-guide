@@ -81,11 +81,10 @@ function searchIndex() {
     () => { store("tech", Object.assign(store("tech") || {}, { mode: "one", id: String(t.id), from: 0, to: 1 })); searchCalc("tech"); }, t.d));
   (DATA.armies || []).forEach(a => add("army", a.n, `${a.k} · T${a.t}`, gimg("army", a.id, "ch") || icon("banner"),
     () => searchRef("armies", "refArmies", { k: a.k, t: "T" + a.t })));
-  const types = (DATA.meta && DATA.meta.itemTypes) || {}, seen = new Set();
-  (DATA.items || []).forEach(([id, n, t]) => {
-    if (seen.has(n)) return;
-    seen.add(n);
-    add("item", n, types[t] || "Предмет", gimg("item", String(id), "ch") || icon("gem"), () => searchRef("items", "refItems", { q: n, t: "" }));
+  const types = (DATA.meta && DATA.meta.itemTypes) || {};
+  if (DATA.items) REF_VIEWS.itemGroups().forEach(g => {
+    const [id, , t] = g.L[g.L.length - 1];
+    add("item", g.n, types[t] || "Предмет", gimg("item", String(id), "ch") || icon("gem"), () => searchRef("items", "refItems", { q: g.n, t: "" }), g.v.length ? g.q : "");
   });
   return (SEARCH_IX = ix);
 }
